@@ -12,7 +12,7 @@ You are a small planet in a glowing arena of 20 to 40 others. Pull in drifting a
 - **Gravity is real.** Every planet pulls lighter ones toward it (a red dashed ring marks the danger zone of anything that can eat you). Big planets are heavy: slower, and slower to turn. Small ones are nimble.
 - **Slingshot:** dive past a giant and curve away; the speed its pull gave you bleeds off only slowly. A clean one calls out SLINGSHOT.
 - **🔥 Burn** (hold the mouse, `Space`, `W` or the button): faster, but it sheds mass as rubble behind you.
-- **☾ Moons:** pale moonlets become moons that orbit you (3 at first, up to 5 as you grow). A moon saves you once if you're swallowed: it's eaten instead and you're thrown clear. It also blocks a flung moon. Or **fling** one (right-click, `F`, `E`, `Shift` or the button): it knocks mass off whatever it hits as rubble, and shatters a small planet outright.
+- **☾ Moons:** pale moonlets become moons that orbit you (3 at first, up to 5 as you grow). A moon saves you once if you're swallowed: it's eaten instead and you're thrown clear. It also blocks a flung moon. Or **fling** one (right-click, `F`, `E`, `Shift` or the button): it knocks mass off whatever it hits as rubble, and shatters any planet up to about a quarter of your mass outright.
 - **☄ Comets** streak across every ~50 s. Catch one for a big bite.
 - Big planets slowly lose mass: gently up to 4,000, then more firmly, and giants' gravity wells widen more slowly than they grow, so one giant can't run away with an arena (Swarm's biggest planet at 5 minutes fell from a median 21k to 10k in simulation).
 - `P` pauses, `M` mutes. The game pauses itself when the tab is hidden.

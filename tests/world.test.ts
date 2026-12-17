@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { World, MODES, Planet, radiusOf, cruiseOf, turnOf, accelOf, upkeepOf, maxMoonsOf, flingPowerOf, ARENA_R, START_MASS, EAT_RATIO } from '../src/world';
+import { World, MODES, Planet, radiusOf, cruiseOf, turnOf, accelOf, upkeepOf, maxMoonsOf, flingPowerOf, shatterOf, ARENA_R, START_MASS, EAT_RATIO } from '../src/world';
 import { SURFACES, RINGS, TRAILS, ACHIEVEMENTS, FREE_SURFACES, FREE_RINGS, FREE_TRAILS } from '../src/looks';
 
 const empty = (seed = 1) => { const w = new World({ ...MODES[1], bots: 0, rocks: 0 }, seed); w.rocks.length = 0; w.nextComet = 1e9; return w; };
@@ -89,7 +89,7 @@ describe('orbit world', () => {
     w.rocks.length = 0;
     put(w, o, 0, 0, 300); put(w, small, 400, 0, 20); put(w, big, 0, 1200, 3000);
     o.moons.push({ ang: 0 }, { ang: 0 });
-    expect(flingPowerOf(300)).toBeGreaterThan(20 / 0.9);
+    expect(shatterOf(300)).toBeGreaterThanOrEqual(75);   // about a quarter of your mass shatters outright
     expect(w.fling(o, 0)).toBe(true);
     for (let i = 0; i < 40 && small.alive; i++) w.step(1 / 60);
     expect(small.alive).toBe(false);
@@ -174,7 +174,7 @@ describe('orbit world', () => {
     const w = new World(MODES[1], 3);
     const me = w.spawnPlayer('me');
     expect(me.mass).toBe(START_MASS);
-    expect(me.grace).toBeGreaterThan(w.time + 3);
+    expect(me.grace).toBeGreaterThan(w.time + 5.5);
     for (const p of w.planets) if (p !== me && p.mass > me.mass) expect(Math.hypot(p.x - me.x, p.y - me.y)).toBeGreaterThan(radiusOf(p.mass) * 2);
   });
 

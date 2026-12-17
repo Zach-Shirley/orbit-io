@@ -28,6 +28,8 @@ export const pullOf = (m: number) => radiusOf(m) * 2.4 + 100;
 export const maxMoonsOf = (m: number) => 3 + (m >= 400 ? 1 : 0) + (m >= 3000 ? 1 : 0);
 /** mass knocked off by a flung moon */
 export const flingPowerOf = (m: number) => 10 + m * 0.12;
+/** a flung moon shatters any planet up to this mass outright (about a quarter of yours) */
+export const shatterOf = (m: number) => Math.max(flingPowerOf(m) * 0.9, m * 0.25);
 /** slow mass loss for big planets: gentle up to 4,000, then firmer so one giant can't run away with the arena */
 export const upkeepOf = (m: number) => m <= 400 ? 0 : m <= 4000 ? (m - 400) * 0.0006 : 2.16 + (m - 4000) * 0.0012;
 /** how far a planet's gravity reaches: wells widen more slowly for giants */
@@ -38,7 +40,7 @@ export const burnCostOf = (m: number) => Math.max(1.5, m * 0.02);
 export type Kind = 0 | 1 | 2;   // rock, moonlet, comet
 export interface Rock { x: number; y: number; vx: number; vy: number; m: number; kind: Kind; hue: number; dead: boolean; born: number; src: number; srcUntil: number }   // src: the planet it came off, which can't pull it straight back
 export interface Moon { ang: number }
-export interface Shard { x: number; y: number; vx: number; vy: number; owner: Planet; power: number; life: number; hue: number }
+export interface Shard { x: number; y: number; vx: number; vy: number; owner: Planet; power: number; shatter: number; life: number; hue: number }
 
 export interface Planet {
   id: number; name: string; bot: boolean; skill: number;
@@ -174,7 +176,7 @@ export class World {
   spawnBot() { const p = this.makePlanet(this.takeName(), true); this.planets.push(p); return p; }
   spawnPlayer(name: string) {
     const p = this.makePlanet(name, false);
-    p.skill = 1; p.grace = this.time + 3.5;
+    p.skill = 1; p.grace = this.time + 6;
     this.planets.push(p);
     // a short trail of rocks ahead so the first seconds feel alive
     for (let i = 0; i < 18; i++) {
@@ -260,7 +262,7 @@ export class World {
     // gravity: bigger bodies pull smaller ones in
     let gx = 0, gy = 0, bigNear = false;
     for (const o of this.planets) {
-      if (o === p || !o.alive || o.mass < m * 1.1) continue;
+      if (o === p || !o.alive || o.mass < m * 1.1 || this.time < p.grace) continue;   // a fresh spawn can't be dragged anywhere
       const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy, ro = radiusOf(o.mass), range = wellOf(ro);
       if (d2 > range * range) continue;
       const d = Math.sqrt(d2) || 1;
@@ -471,7 +473,7 @@ export class World {
     const r = radiusOf(p.mass) + 12, q = { x: p.x + Math.cos(angle) * r, y: p.y + Math.sin(angle) * r };
     p.moons.pop();
     p.flingCd = 0.35;
-    this.shards.push({ x: q.x, y: q.y, vx: Math.cos(angle) * FLING_SPEED + p.vx * 0.5, vy: Math.sin(angle) * FLING_SPEED + p.vy * 0.5, owner: p, power: flingPowerOf(p.mass), life: SHARD_LIFE, hue: p.look.hue });
+    this.shards.push({ x: q.x, y: q.y, vx: Math.cos(angle) * FLING_SPEED + p.vx * 0.5, vy: Math.sin(angle) * FLING_SPEED + p.vy * 0.5, owner: p, power: flingPowerOf(p.mass), shatter: shatterOf(p.mass), life: SHARD_LIFE, hue: p.look.hue });
     this.events.push({ type: 'fling', a: p, x: q.x, y: q.y });
     return true;
   }
@@ -494,7 +496,7 @@ export class World {
         const dx = t.x - s.x, dy = t.y - s.y;
         if (dx * dx + dy * dy > (r + 7) ** 2) continue;
         const sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp;
-        if (t.mass <= s.power * 0.9) {
+        if (t.mass <= s.shatter) {
           // small enough to shatter outright
           s.owner.kills++; s.owner.shatters++;
           this.events.push({ type: 'shatter', a: s.owner, b: t, v: t.mass, x: t.x, y: t.y });
@@ -551,7 +553,7 @@ export class World {
       const d = Math.hypot(prey.x - p.x, prey.y - p.y);
       p.wantBurn = d < 260 + r && p.skill > 0.45 && p.mass > 60;
       // shatter it if the moon is strong enough, or chip it if it has moons of its own
-      if (p.moons.length && d < 650 && (prey.mass < flingPowerOf(p.mass) * 0.9 || (p.moons.length >= 2 && this.rand() < p.skill * 0.3))) this.fling(p, Math.atan2(ty - p.y, tx - p.x));
+      if (p.moons.length && d < 650 && (prey.mass < shatterOf(p.mass) || (p.moons.length >= 2 && this.rand() < p.skill * 0.3))) this.fling(p, Math.atan2(ty - p.y, tx - p.x));
     } else {
       // graze: head for the richest patch nearby, keeping the current heading if it is still good
       let best = -1, ba = p.aim;
