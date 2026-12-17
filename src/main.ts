@@ -1,5 +1,5 @@
 import './style.css';
-import { World, MODES, Mode, Planet, radiusOf, ROUND_SECS, EAT_RATIO, START_MASS } from './world';
+import { World, MODES, Mode, Planet, radiusOf, ROUND_SECS, EAT_RATIO, START_MASS, HOLE_RANGE } from './world';
 import { Renderer, ROCK_COLORS } from './render';
 import { SURFACES, RINGS, TRAILS, FREE_SURFACES, FREE_RINGS, FREE_TRAILS, ACHIEVEMENTS, RunFacts, Lifetime } from './looks';
 import { initAudio, sfx, setMusic, setSfx, suspend } from './audio';
@@ -193,6 +193,7 @@ $('lk-grid').onclick = e => {
 
 // ---------- runs ----------
 function startRun() {
+  holeTip = false;
   initAudio();
   world = new World(mode, (Math.random() * 1e9) | 0);
   const name = nameEl.value.trim().slice(0, 16) || 'You';
@@ -298,13 +299,17 @@ function onEvents() {
         if (mine) { facts.comets = a!.comets; sfx.eat(true); R.float(a!.x, a!.y - radiusOf(a!.mass) - 40, `☄ +${fmt(ev.v!)}`, '#9ff6ff', 32); }
         else if (state === 'play' && me) toast(`☄ ${a!.name} caught the comet`);
         break;
+      case 'hole':
+        if (near(ev.x!, ev.y!)) { R.wave(ev.x!, ev.y!, 600, '#c88cff'); R.burst(ev.x!, ev.y!, '#ffb070', 40, 520, 6); if (!mine) { sfx.shatter(); R.shake = Math.max(R.shake, 8); } }
+        if (!mine && state === 'play' && me && ev.v! > 150) toast(`🕳 ${a!.name} fell into a black hole`);
+        break;
       case 'bounce': if ((mine || them) && near(ev.x!, ev.y!)) { sfx.bounce(); R.burst(ev.x!, ev.y!, '#ffffff', 6, 160, 3); } break;
     }
   }
 }
 
 // ---------- HUD ----------
-let hudT = 0;
+let hudT = 0, holeTip = false;
 function paintHud() {
   if (!me) return;
   const lb = world.leaderboard(), rank = me.alive ? lb.indexOf(me) + 1 : 0;
@@ -312,6 +317,7 @@ function paintHud() {
     peakRank = Math.min(peakRank, rank);
     if (rank === 1 && !facts.rank1) { facts.rank1 = true; toast('👑 You are the biggest planet!'); }
     facts.mass = Math.max(facts.mass, me.mass); facts.secs = world.time - roundStart;
+    if (!holeTip && world.holes.some(h => Math.hypot(h.x - me!.x, h.y - me!.y) < HOLE_RANGE * 1.1)) { holeTip = true; toast('🕳 Black hole! Skim it to slingshot. Heavy planets can\'t escape inside the dashed ring'); }
     checkAch();
   }
   $('mass').textContent = fmt(me.mass);

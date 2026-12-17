@@ -1,5 +1,5 @@
 // Drawing: a glowing space arena on one 2D canvas. Everything expensive is pre-rendered into sprites.
-import { World, Planet, ARENA_R, radiusOf, pullOf, EAT_RATIO, Rock } from './world';
+import { World, Planet, ARENA_R, radiusOf, pullOf, canEat, Rock, HOLE_R, HOLE_RANGE } from './world';
 import { SURFACES, RINGS, TRAILS, Surface } from './looks';
 
 export const ROCK_COLORS = ['#ff8a5c', '#5cd8ff', '#b4ff6a', '#ff6ad5', '#ffd25c', '#fff1d6'];
@@ -104,6 +104,8 @@ export class Renderer {
   private rockSprites = ROCK_COLORS.map(c => glowSprite(c, 48));
   private moonletSprite = glowSprite('#cfe3ff', 64, 0.28);
   private cometSprite = glowSprite('#9ff6ff', 96, 0.22);
+  private holeHalo = softGlow('#b05cff', 256);
+  private holeDisk = glowSprite('#ff8a3c', 128, 0.05);
   private shardSprite = glowSprite('#ffffff', 64, 0.3);
   private moonSprite: HTMLCanvasElement;
   private strips = new Map<number, HTMLCanvasElement>();
@@ -202,11 +204,32 @@ export class Renderer {
     ctx.strokeStyle = `rgba(150,190,255,${0.6 * pulse})`; ctx.lineWidth = 4 / Math.max(0.4, z);
     ctx.beginPath(); ctx.arc(0, 0, ARENA_R, 0, TAU); ctx.stroke();
 
+    // black holes: a purple halo, a spinning accretion disk, a black core
+    for (const h of world.holes) {
+      if (!vis(h.x, h.y, HOLE_RANGE)) continue;
+      const flare = Math.max(0, 1 - (world.time - h.flare) / 1.6);
+      ctx.globalCompositeOperation = 'lighter';
+      const hr = 420 + flare * 200;
+      ctx.globalAlpha = 0.8 + flare * 0.2; ctx.drawImage(this.holeHalo, h.x - hr, h.y - hr, hr * 2, hr * 2);
+      ctx.globalAlpha = 0.55 + flare * 0.45; ctx.drawImage(this.holeDisk, h.x - 170, h.y - 170, 340, 340);
+      for (let i = 0; i < 7; i++) {
+        const rr = HOLE_R + 14 + i * 13, a0 = t * (2.6 - i * 0.25) + i * 1.7;
+        ctx.strokeStyle = i % 2 ? 'rgba(255,150,70,0.55)' : 'rgba(255,90,200,0.45)'; ctx.lineWidth = 7 - i * 0.6;
+        ctx.beginPath(); ctx.arc(h.x, h.y, rr, a0, a0 + 2.2 + (i % 3) * 0.6); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(h.x, h.y, HOLE_R, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(255,220,180,${0.7 + flare * 0.3})`; ctx.lineWidth = 2.5; ctx.stroke();
+      // where the pull starts to win: a dashed warning ring
+      ctx.setLineDash([14 / z, 14 / z]); ctx.strokeStyle = 'rgba(190,120,255,0.25)'; ctx.lineWidth = 2 / z;
+      ctx.beginPath(); ctx.arc(h.x, h.y, HOLE_RANGE * 0.42, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+
     // gravity wells of planets that could swallow you: a faint warning ring
     if (me && me.alive) {
       ctx.setLineDash([10 / z, 12 / z]);
       for (const p of world.planets) {
-        if (!p.alive || p === me || p.mass < me.mass * EAT_RATIO) continue;
+        if (!p.alive || p === me || !canEat(p.mass, me.mass)) continue;
         const rr = radiusOf(p.mass) * 3.2;
         if (!vis(p.x, p.y, rr)) continue;
         ctx.strokeStyle = 'rgba(255,90,110,0.22)'; ctx.lineWidth = 2 / z;
@@ -293,7 +316,7 @@ export class Renderer {
       if (p === me) continue;
       const r = radiusOf(p.mass), fs = Math.max(12, r * 0.32) / Math.max(0.55, z) * Math.min(1, z * 1.4 + 0.3);
       ctx.font = `700 ${fs.toFixed(1)}px system-ui, sans-serif`;
-      const edible = me && me.alive && me.mass >= p.mass * EAT_RATIO, danger = me && me.alive && p.mass >= me.mass * EAT_RATIO;
+      const edible = me && me.alive && canEat(me.mass, p.mass), danger = me && me.alive && canEat(p.mass, me.mass);
       ctx.fillStyle = edible ? 'rgba(170,255,190,0.9)' : danger ? 'rgba(255,150,160,0.9)' : 'rgba(230,236,255,0.85)';
       ctx.fillText(p.name, p.x, p.y + r + fs * 0.9);
     }
@@ -433,7 +456,7 @@ export class Renderer {
     if (isMe) {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2 / this.cam.z;
       ctx.beginPath(); ctx.arc(p.x, p.y, r + 6 / this.cam.z, 0, TAU); ctx.stroke();
-    } else if (me && me.alive && me.mass >= p.mass * EAT_RATIO) {
+    } else if (me && me.alive && canEat(me.mass, p.mass)) {
       ctx.strokeStyle = 'rgba(140,255,170,0.35)'; ctx.lineWidth = 2 / this.cam.z;
       ctx.beginPath(); ctx.arc(p.x, p.y, r + 4 / this.cam.z, 0, TAU); ctx.stroke();
     }
@@ -448,8 +471,12 @@ export class Renderer {
     for (const p of world.planets) {
       if (!p.alive) continue;
       const r = Math.max(1.5, radiusOf(p.mass) * k * 1.6);
-      ctx.fillStyle = p === me ? '#ffffff' : me && p.mass >= me.mass * EAT_RATIO ? '#ff6a7a' : SURFACES[p.look.surface].glow;
+      ctx.fillStyle = p === me ? '#ffffff' : me && canEat(p.mass, me.mass) ? '#ff6a7a' : SURFACES[p.look.surface].glow;
       ctx.beginPath(); ctx.arc(cx + p.x * k, cy + p.y * k, r, 0, TAU); ctx.fill();
+    }
+    for (const h of world.holes) {
+      ctx.fillStyle = '#000000'; ctx.strokeStyle = '#c88cff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx + h.x * k, cy + h.y * k, 4.5, 0, TAU); ctx.fill(); ctx.stroke();
     }
     for (const r of world.rocks) if (!r.dead && r.kind === 2) {
       ctx.fillStyle = '#9ff6ff'; ctx.beginPath(); ctx.arc(cx + r.x * k, cy + r.y * k, 3, 0, TAU); ctx.fill();

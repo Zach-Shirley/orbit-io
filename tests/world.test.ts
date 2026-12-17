@@ -186,4 +186,19 @@ describe('orbit world', () => {
     // and every achievement unlocks something of its own
     expect(new Set(ACHIEVEMENTS.map(a => a.unlock.type + ':' + a.unlock.id)).size).toBe(ACHIEVEMENTS.length);
   });
+
+  it('black holes swallow a planet that falls in and spray half of it back out', () => {
+    const w = new World(MODES[2], 9);
+    expect(w.holes.length).toBe(2);
+    expect(new World(MODES[0], 9).holes.length).toBe(1);
+    const h = w.holes[0], me = w.spawnPlayer('t');
+    (w as unknown as { setMass(p: Planet, m: number): void }).setMass(me, 1000);
+    me.grace = 0; me.x = h.x + 10; me.y = h.y; me.thrust = false;
+    const before = w.rocks.length;
+    w.step(1 / 60);
+    expect(me.alive).toBe(false);
+    expect(me.killedBy).toBe('a black hole');
+    expect(w.rocks.length - before).toBeGreaterThan(20);
+  });
 });
+

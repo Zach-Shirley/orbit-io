@@ -5,6 +5,13 @@ export const ARENA_R = 4200;
 export const START_MASS = 20;
 export const G = 20000;                 // planet-on-planet gravity strength
 export const EAT_RATIO = 1.2;           // you must be this many times heavier to swallow a planet
+/** can a planet of mass `big` swallow one of mass `small`? */
+export const canEat = (big: number, small: number) => big >= small * EAT_RATIO;
+// black holes: they drift round the arena, pull everything in and spit swallowed planets back out as jets of rubble
+export const HOLE_R = 46;               // event horizon
+export const HOLE_RANGE = 1000;         // reach of its pull
+export const HOLE_PULL = 800;           // pull at the horizon (falls off to 0 at the edge of its reach)
+export interface Hole { x: number; y: number; orbit: number; ang: number; speed: number; fed: number; flare: number }
 export const MAX_GRAVITY = 700;         // px/s², so nothing is ever yanked in instantly
 export const BURN_MULT = 1.7;           // burn speed vs cruise
 export const MIN_BURN_MASS = 25;
@@ -57,15 +64,15 @@ export interface Planet {
   think: number; goal: number; goalX: number; goalY: number; wantBurn: boolean;
 }
 
-export interface Mode { id: string; label: string; bots: number; skill: [number, number]; rocks: number; seedMass: number; timed?: number }
+export interface Mode { id: string; label: string; bots: number; skill: [number, number]; rocks: number; seedMass: number; holes: number; timed?: number }
 export const MODES: Mode[] = [
-  { id: 'calm', label: 'Calm', bots: 20, skill: [0.15, 0.5], rocks: 1500, seedMass: 160 },
-  { id: 'normal', label: 'Normal', bots: 30, skill: [0.3, 0.8], rocks: 1800, seedMass: 260 },
-  { id: 'swarm', label: 'Swarm', bots: 40, skill: [0.5, 1], rocks: 2100, seedMass: 360 },
+  { id: 'calm', label: 'Calm', bots: 20, skill: [0.15, 0.5], rocks: 1500, seedMass: 160, holes: 1 },
+  { id: 'normal', label: 'Normal', bots: 30, skill: [0.3, 0.8], rocks: 1800, seedMass: 260, holes: 1 },
+  { id: 'swarm', label: 'Swarm', bots: 40, skill: [0.5, 1], rocks: 2100, seedMass: 360, holes: 2 },
 ];
 export const ROUND_SECS = 300;
 
-export type EventType = 'rock' | 'moon' | 'eat' | 'die' | 'shield' | 'fling' | 'hit' | 'shatter' | 'sling' | 'comet' | 'cometEaten' | 'bounce';
+export type EventType = 'hole' | 'rock' | 'moon' | 'eat' | 'die' | 'shield' | 'fling' | 'hit' | 'shatter' | 'sling' | 'comet' | 'cometEaten' | 'bounce';
 export interface WorldEvent { type: EventType; a: Planet | null; b?: Planet; v?: number; x?: number; y?: number }
 
 const NAMES = ['Kepler', 'Nova', 'Halo', 'Dusty', 'Pebble', 'Titan', 'Lumen', 'Zephyr', 'Orbix', 'Quasar', 'Bolide', 'Vesta', 'Cinder', 'Moonpie', 'Gravy', 'Stardust', 'Nimbus', 'Rocky', 'Ember', 'Frosty', 'Pulsar', 'Comet Kid', 'Big Bang', 'Wobble', 'Io-nic', 'Marble', 'Boulder', 'Space Bean', 'Ringo', 'Astra', 'Crater', 'Plinko', 'Glimmer', 'Meteor Mo', 'Ceres', 'Spinny', 'Dark Matter', 'Tumble', 'Sol Jr', 'Nebby', 'Gloop', 'Vortex', 'Polaris', 'Biscuit', 'Lunar Lou'];
@@ -83,6 +90,7 @@ export class World {
   planets: Planet[] = [];
   rocks: Rock[] = [];
   shards: Shard[] = [];
+  holes: Hole[] = [];
   events: WorldEvent[] = [];
   nextComet: number;
   rockTarget: number;
@@ -102,6 +110,11 @@ export class World {
     this.rockTarget = mode.rocks;
     for (let i = 0; i < this.rockTarget; i++) this.spawnRock();
     this.nextComet = 25 + this.rand() * 15;
+    for (let i = 0; i < mode.holes; i++) {
+      const orbit = 1500 + this.rand() * 1200;
+      this.holes.push({ x: 0, y: 0, orbit, ang: (i / mode.holes) * 6.283 + this.rand(), speed: (this.rand() < 0.5 ? -1 : 1) * 40 / orbit, fed: 0, flare: -9 });
+    }
+    this.moveHoles(0);
     for (let i = 0; i < mode.bots; i++) {
       const p = this.spawnBot();
       // a spread of sizes so the leaderboard has a shape from the first second
@@ -121,6 +134,7 @@ export class World {
       const p = this.randomPoint(300);
       let near = 1e9;
       for (const o of this.planets) if (o.alive) near = Math.min(near, Math.hypot(o.x - p.x, o.y - p.y) - radiusOf(o.mass) * 3);
+      for (const h of this.holes) near = Math.min(near, Math.hypot(h.x - p.x, h.y - p.y) - HOLE_RANGE * 0.9);
       if (near > r + 400) return p;
       if (near > bestD) { bestD = near; best = p; }
     }
@@ -235,6 +249,8 @@ export class World {
     this.rebuildGrid();
     for (const p of this.planets) if (p.alive && p.bot && this.time >= p.think) this.botThink(p);
     for (const p of this.planets) if (p.alive) this.move(p, dt);
+    this.moveHoles(dt);
+    this.holeGravity(dt);
     this.pullRocks(dt);
     this.planetContacts();
     this.updateShards(dt);
@@ -403,7 +419,7 @@ export class World {
         const d = Math.sqrt(d2) || 0.01;
         const [big, small] = a.mass >= b.mass ? [a, b] : [b, a];
         const rBig = Math.max(ra, rb), rSmall = Math.min(ra, rb);
-        if (big.mass >= small.mass * EAT_RATIO && this.time >= small.grace && this.time >= big.grace) {
+        if (canEat(big.mass, small.mass) && this.time >= small.grace && this.time >= big.grace) {
           if (d < rBig - rSmall * 0.3 + 2) this.swallow(big, small);
           continue;   // overlap is allowed while it sinks in
         }
@@ -418,6 +434,50 @@ export class World {
         }
       }
     }
+  }
+
+  // ---------- black holes ----------
+  private moveHoles(dt: number) {
+    for (const h of this.holes) { h.ang += h.speed * dt; h.x = Math.cos(h.ang) * h.orbit; h.y = Math.sin(h.ang) * h.orbit; }
+  }
+
+  /** pull at distance d from a hole (0 beyond its reach) */
+  holePull(d: number) { return d >= HOLE_RANGE ? 0 : HOLE_PULL * Math.pow(1 - d / HOLE_RANGE, 2) * (HOLE_R * 4 / Math.max(HOLE_R * 4, d) + 0.6); }
+
+  private holeGravity(dt: number) {
+    for (const h of this.holes) {
+      for (const p of this.planets) {
+        if (!p.alive || this.time < p.grace) continue;
+        const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1;
+        if (d > HOLE_RANGE) continue;
+        const a = this.holePull(d);
+        p.vx += dx / d * a * dt; p.vy += dy / d * a * dt;
+        if (d < 420) p.nearBig = this.time;   // a close pass counts as a slingshot
+        if (d < HOLE_R + radiusOf(p.mass) * 0.35) this.intoHole(h, p);
+      }
+      this.forRocksNear(h.x, h.y, 600, r => {
+        if (r.dead || r.kind === 2) return;
+        const dx = h.x - r.x, dy = h.y - r.y, d = Math.hypot(dx, dy) || 1;
+        if (d < HOLE_R) { r.dead = true; return; }
+        // rocks spiral in: pulled and swept sideways
+        const a = this.holePull(d) * 0.6;
+        r.vx += (dx / d * a - dy / d * a * 0.8) * dt; r.vy += (dy / d * a + dx / d * a * 0.8) * dt;
+      });
+    }
+  }
+
+  private intoHole(h: Hole, p: Planet) {
+    const m = p.mass;
+    this.events.push({ type: 'hole', a: p, v: m, x: h.x, y: h.y });
+    this.die(p, null, 'a black hole');
+    // half of it comes back out as two jets of rubble
+    const back = m * 0.5, n = Math.min(80, Math.max(6, Math.round(back / 2))), each = back / n, axis = this.rand() * 6.283;
+    for (let i = 0; i < n; i++) {
+      const a = axis + (i % 2 ? Math.PI : 0) + (this.rand() - 0.5) * 0.35, d = HOLE_R + 40 + this.rand() * 40, s = 260 + this.rand() * 420;
+      const r = this.spawnRock(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, each);
+      r.vx = Math.cos(a) * s; r.vy = Math.sin(a) * s; r.hue = p.look.hue; r.src = -1; r.srcUntil = this.time + 0.8;
+    }
+    h.fed += m; h.flare = this.time;
   }
 
   private swallow(big: Planet, small: Planet) {
@@ -442,9 +502,9 @@ export class World {
     this.die(small, big);
   }
 
-  private die(p: Planet, by: Planet | null) {
+  private die(p: Planet, by: Planet | null, what = 'the void') {
     p.alive = false;
-    p.killedBy = by ? by.name : 'the void';
+    p.killedBy = by ? by.name : what;
     p.respawnAt = this.time + 2 + this.rand() * 2;
     // its moons drift free as moonlets
     for (let i = 0; i < p.moons.length; i++) { const q = this.moonPos(p, i); const r = this.spawnRock(q.x, q.y, 3, 1); r.vx = (q.x - p.x) * 2; r.vy = (q.y - p.y) * 2; }
@@ -525,12 +585,12 @@ export class World {
       if (o === p || !o.alive) continue;
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy), ro = radiusOf(o.mass);
       if (d > sense + ro * 4) continue;
-      if (o.mass >= p.mass * EAT_RATIO) {
+      if (canEat(o.mass, p.mass)) {
         // flee: harder the closer and the deeper in its gravity well
         const gap = d - ro - r, danger = Math.max(0, 1 - gap / (220 + ro * 3 + p.skill * 200));
         if (danger > 0) { fx -= dx / d * danger * 3; fy -= dy / d * danger * 3; }
         if (gap < threatD) { threatD = gap; threat = o; }
-      } else if (p.mass >= o.mass * EAT_RATIO && this.time >= o.grace && this.time - o.born > 10) {   // newborns get a moment to find their feet
+      } else if (canEat(p.mass, o.mass) && this.time >= o.grace && this.time - o.born > 10) {   // newborns get a moment to find their feet
         const score = o.mass / (1 + d / 300) * (o.moons.length ? 0.5 : 1);
         if (score > preyScore && d < sense) { preyScore = score; prey = o; }
       }
@@ -538,6 +598,12 @@ export class World {
     // the wall
     const dc = Math.hypot(p.x, p.y);
     if (dc > ARENA_R - 350 - r) { fx -= p.x / dc * 2.5; fy -= p.y / dc * 2.5; }
+    // black holes: keep well clear (slow giants need a wider berth); careless bots cut it finer
+    for (const h of this.holes) {
+      const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1, berth = 120 + p.skill * 450 + r * 3 + (1 - cruise / 300) * 400;
+      const k = Math.max(0, 1 - (d - HOLE_R - r) / berth);
+      if (k > 0) { fx -= dx / d * k * 4; fy -= dy / d * k * 4; }
+    }
 
     p.wantBurn = false;
     const flee = Math.hypot(fx, fy);
