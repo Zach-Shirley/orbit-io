@@ -123,7 +123,9 @@ window.addEventListener('blur', () => { burnHeld = false; keys.clear(); });
 
 function doFling() {
   if (state !== 'play' || !me || !me.alive) return;
-  if (!world.fling(me, me.aim) && !me.moons.length) toast('☾ No moons yet: grab a pale moonlet');
+  // the throw happens between world steps, so its sound is played here rather than from the step's events
+  if (world.fling(me, me.aim)) sfx.fling();
+  else if (!me.moons.length) toast('☾ No moons yet: grab a pale moonlet');
 }
 
 // ---------- overlays ----------

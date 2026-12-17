@@ -22,7 +22,7 @@ You are a small planet in a glowing arena of 20 to 40 others. Pull in drifting a
 
 **📅 Daily challenge:** one timed round a day on the same arena and starting field for everyone (the arena rotates Calm → Normal → Swarm), black holes on. Your best today and your streak of days played show on the menu.
 
-Bots are a little bold around you: they keep grazing near a bigger player unless it is coming at them, so a well-aimed chase can land.
+Bots leave you alone for the first 20 seconds of each life in Calm and Normal (10 in Swarm), so you can find your feet. Bots are a little bold around you: they keep grazing near a bigger player unless it is coming at them, so a well-aimed chase can land.
 
 **Looks:** 14 surfaces, 7 rings and 7 trails. Six surfaces, three rings and two trails are free; the rest unlock through 17 achievements (Achievements in the menu lists them).
 

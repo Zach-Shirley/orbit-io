@@ -67,11 +67,11 @@ export interface Planet {
   think: number; goal: number; goalX: number; goalY: number; wantBurn: boolean;
 }
 
-export interface Mode { id: string; label: string; bots: number; skill: [number, number]; rocks: number; seedMass: number; holes: number; timed?: number }
+export interface Mode { id: string; label: string; bots: number; skill: [number, number]; rocks: number; seedMass: number; holes: number; /** seconds bots leave a fresh player alone */ newcomer: number; timed?: number }
 export const MODES: Mode[] = [
-  { id: 'calm', label: 'Calm', bots: 20, skill: [0.15, 0.5], rocks: 1500, seedMass: 160, holes: 1 },
-  { id: 'normal', label: 'Normal', bots: 30, skill: [0.3, 0.8], rocks: 1800, seedMass: 260, holes: 1 },
-  { id: 'swarm', label: 'Swarm', bots: 40, skill: [0.5, 1], rocks: 2100, seedMass: 360, holes: 2 },
+  { id: 'calm', label: 'Calm', bots: 20, skill: [0.15, 0.5], rocks: 1500, seedMass: 160, holes: 1, newcomer: 20 },
+  { id: 'normal', label: 'Normal', bots: 30, skill: [0.3, 0.8], rocks: 1800, seedMass: 260, holes: 1, newcomer: 20 },
+  { id: 'swarm', label: 'Swarm', bots: 40, skill: [0.5, 1], rocks: 2100, seedMass: 360, holes: 2, newcomer: 10 },
 ];
 export const ROUND_SECS = 300;
 
@@ -495,6 +495,7 @@ export class World {
       const out = radiusOf(big.mass) + radiusOf(small.mass) + 2;
       small.x = big.x + dx / d * out; small.y = big.y + dy / d * out;
       small.grace = this.time + 0.9;
+      small.slingCd = 3; small.nearBig = -9;   // being thrown clear isn't a slingshot
       this.events.push({ type: 'shield', a: small, b: big, x: small.x, y: small.y, v: 1 });   // v 1: saved from a swallow
       return;
     }
@@ -597,7 +598,7 @@ export class World {
         const gap = d - ro - r, danger = Math.max(0, 1 - gap / range);
         if (danger > 0) { fx -= dx / d * danger * 3; fy -= dy / d * danger * 3; }
         if (gap < threatD) { threatD = gap; threat = o; }
-      } else if (canEat(p.mass, o.mass) && this.time >= o.grace && this.time - o.born > 10) {   // newborns get a moment to find their feet
+      } else if (canEat(p.mass, o.mass) && this.time >= o.grace && this.time - o.born > (o.bot ? 10 : this.mode.newcomer)) {   // newborns get a moment to find their feet; a fresh player a little longer
         const score = o.mass / (1 + d / 300) * (o.moons.length ? 0.5 : 1);
         if (score > preyScore && d < sense) { preyScore = score; prey = o; }
       }
