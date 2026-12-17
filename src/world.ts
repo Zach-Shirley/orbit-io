@@ -28,8 +28,10 @@ export const pullOf = (m: number) => radiusOf(m) * 2.4 + 100;
 export const maxMoonsOf = (m: number) => 3 + (m >= 400 ? 1 : 0) + (m >= 3000 ? 1 : 0);
 /** mass knocked off by a flung moon */
 export const flingPowerOf = (m: number) => 10 + m * 0.12;
-/** slow mass loss for big planets: gentle, and only linear at the top so giants can keep growing */
-export const upkeepOf = (m: number) => m <= 400 ? 0 : m <= 4000 ? (m - 400) * 0.0006 : 2.16 + (m - 4000) * 0.00025;
+/** slow mass loss for big planets: gentle up to 4,000, then firmer so one giant can't run away with the arena */
+export const upkeepOf = (m: number) => m <= 400 ? 0 : m <= 4000 ? (m - 400) * 0.0006 : 2.16 + (m - 4000) * 0.0012;
+/** how far a planet's gravity reaches: wells widen more slowly for giants */
+export const wellOf = (r: number) => Math.min(r * 7, 300 + r * 3.5) + 200;
 /** mass per second while burning */
 export const burnCostOf = (m: number) => Math.max(1.5, m * 0.02);
 
@@ -259,7 +261,7 @@ export class World {
     let gx = 0, gy = 0, bigNear = false;
     for (const o of this.planets) {
       if (o === p || !o.alive || o.mass < m * 1.1) continue;
-      const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy, ro = radiusOf(o.mass), range = ro * 7 + 200;
+      const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy, ro = radiusOf(o.mass), range = wellOf(ro);
       if (d2 > range * range) continue;
       const d = Math.sqrt(d2) || 1;
       const ramp = Math.min(1, (o.mass / m - 1.1) / 0.4);              // near-equals barely tug

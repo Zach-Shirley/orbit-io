@@ -16,6 +16,7 @@ export const SURFACES: Surface[] = [
   { id: 'gold', name: 'Molten Gold', style: 'lava', c: ['#4a2a00', '#ffc93b', '#fff3b0'], glow: '#ffd34a' },
   { id: 'grid', name: 'Neon Grid', style: 'grid', c: ['#0a0220', '#ff3bd2', '#38e8ff'], glow: '#ff5bd8' },
   { id: 'void', name: 'Void', style: 'void', c: ['#020008', '#4a1a8a', '#ffffff'], glow: '#7a3dff' },
+  { id: 'nebula', name: 'Nebula', style: 'bands', c: ['#2a0f4a', '#ff5bd8', '#7af2ff'], glow: '#ff7ae0' },
 ];
 export const FREE_SURFACES = 6;
 
@@ -31,7 +32,7 @@ export const RINGS: Ring[] = [
 ];
 export const FREE_RINGS = 3;
 
-export interface Trail { id: string; name: string; kind: 'none' | 'spark' | 'comet' | 'ribbon' | 'stardust' | 'aurora' }
+export interface Trail { id: string; name: string; kind: 'none' | 'spark' | 'comet' | 'ribbon' | 'stardust' | 'aurora' | 'embers' }
 export const TRAILS: Trail[] = [
   { id: 'none', name: 'No trail', kind: 'none' },
   { id: 'spark', name: 'Sparks', kind: 'spark' },
@@ -39,6 +40,7 @@ export const TRAILS: Trail[] = [
   { id: 'ribbon', name: 'Ribbon', kind: 'ribbon' },
   { id: 'stardust', name: 'Stardust', kind: 'stardust' },
   { id: 'aurora', name: 'Aurora', kind: 'aurora' },
+  { id: 'embers', name: 'Embers', kind: 'embers' },
 ];
 export const FREE_TRAILS = 2;
 
@@ -62,6 +64,6 @@ export const ACHIEVEMENTS: Ach[] = [
   { id: 'rank1', text: 'Become the biggest planet', unlock: { type: 'surface', id: 'gold' }, done: r => r.rank1 },
   { id: 'timed', text: 'Win a timed round', unlock: { type: 'surface', id: 'grid' }, done: r => r.timedWin },
   { id: 'surv', text: 'Survive 5 minutes in one run', unlock: { type: 'trail', id: 'aurora' }, done: r => r.secs >= 300 },
-  { id: 'swarm3', text: 'Finish top 3 in a timed Swarm round', unlock: { type: 'surface', id: 'gold' }, done: r => r.timedTop3 && r.mode === 'swarm' },
-  { id: 'rounds10', text: 'Play 10 rounds', unlock: { type: 'trail', id: 'stardust' }, done: (_r, l) => l.rounds >= 10 },
+  { id: 'swarm3', text: 'Finish top 3 in a timed Swarm round', unlock: { type: 'surface', id: 'nebula' }, done: r => r.timedTop3 && r.mode === 'swarm' },
+  { id: 'rounds10', text: 'Play 10 rounds', unlock: { type: 'trail', id: 'embers' }, done: (_r, l) => l.rounds >= 10 },
 ];

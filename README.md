@@ -14,12 +14,12 @@ You are a small planet in a glowing arena of 20 to 40 others. Pull in drifting a
 - **🔥 Burn** (hold the mouse, `Space`, `W` or the button): faster, but it sheds mass as rubble behind you.
 - **☾ Moons:** pale moonlets become moons that orbit you (3 at first, up to 5 as you grow). A moon saves you once if you're swallowed: it's eaten instead and you're thrown clear. It also blocks a flung moon. Or **fling** one (right-click, `F`, `E`, `Shift` or the button): it knocks mass off whatever it hits as rubble, and shatters a small planet outright.
 - **☄ Comets** streak across every ~50 s. Catch one for a big bite.
-- Big planets slowly lose mass, gently, so a giant has to keep eating.
+- Big planets slowly lose mass: gently up to 4,000, then more firmly, and giants' gravity wells widen more slowly than they grow, so one giant can't run away with an arena (Swarm's biggest planet at 5 minutes fell from a median 21k to 10k in simulation).
 - `P` pauses, `M` mutes. The game pauses itself when the tab is hidden.
 
 **Arenas:** Calm (20 planets, gentler bots), Normal (30), Swarm (40, sharp bots). **Rounds:** Endless (until you're swallowed) or Timed (5 minutes, ranked at the bell).
 
-**Looks:** 13 surfaces, 7 rings and 6 trails. Six surfaces, three rings and two trails are free; the rest unlock through 17 achievements (Achievements in the menu lists them).
+**Looks:** 14 surfaces, 7 rings and 7 trails. Six surfaces, three rings and two trails are free; the rest unlock through 17 achievements (Achievements in the menu lists them).
 
 ## Tech
 

@@ -347,11 +347,11 @@ export class Renderer {
     if (!vis(p.x, p.y, 900)) return;
     const ctx = this.ctx, r = radiusOf(p.mass), col = SURFACES[p.look.surface].glow;
     ctx.globalCompositeOperation = 'lighter';
-    if (kind === 'spark' || kind === 'stardust') {
+    if (kind === 'spark' || kind === 'stardust' || kind === 'embers') {
       for (let i = 2; i < tr.length; i += 2) {
-        const q = tr[i], a = 1 - i / tr.length, s = (kind === 'stardust' ? 4 : 3) + r * 0.08 * a;
-        ctx.globalAlpha = a * (kind === 'stardust' ? 0.6 + 0.4 * Math.sin(t * 10 + i) : 0.8);
-        ctx.fillStyle = kind === 'stardust' ? ROCK_COLORS[i % ROCK_COLORS.length] : col;
+        const q = tr[i], a = 1 - i / tr.length, s = (kind === 'spark' ? 3 : 4) + r * (kind === 'embers' ? 0.12 : 0.08) * a;
+        ctx.globalAlpha = a * (kind === 'spark' ? 0.8 : 0.6 + 0.4 * Math.sin(t * 10 + i));
+        ctx.fillStyle = kind === 'stardust' ? ROCK_COLORS[i % ROCK_COLORS.length] : kind === 'embers' ? (i % 6 === 0 ? '#ffd25a' : i % 4 === 0 ? '#ff3b1f' : '#ff7a2a') : col;
         ctx.fillRect(q.x - s / 2 + Math.sin(i * 7.1) * r * 0.4, q.y - s / 2 + Math.cos(i * 5.3) * r * 0.4, s, s);
       }
     } else {

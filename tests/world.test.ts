@@ -111,7 +111,7 @@ describe('orbit world', () => {
       const w = empty(seed);
       const big = w.spawnPlayer('big'), s = w.spawnPlayer('s');
       w.rocks.length = 0;
-      put(w, big, 0, 0, 3000); put(w, s, -1100, radiusOf(3000) * 2.1, 20);
+      put(w, big, 0, 0, 3000); put(w, s, -900, radiusOf(3000) * 1.9, 20);
       s.thrust = true; s.aim = 0; s.vx = cruiseOf(20);
       for (let i = 0; i < 60 * 6 && s.alive; i++) {
         // pass by, then turn away from the giant
@@ -135,10 +135,11 @@ describe('orbit world', () => {
     expect(w.rocks.filter(r => !r.dead).length).toBeGreaterThan(10);
   });
 
-  it('upkeep is gentle at the top so giants can keep growing', () => {
+  it('upkeep is gentle for mid sizes and firmer for giants', () => {
     expect(upkeepOf(300)).toBe(0);
-    expect(upkeepOf(2000) * 60).toBeLessThan(80);          // under 4% a minute at 2,000
-    expect(upkeepOf(20000) * 60 / 20000).toBeLessThan(0.02); // under 2% a minute at 20,000
+    expect(upkeepOf(2000) * 60).toBeLessThan(80);              // under 4% a minute at 2,000
+    const g = upkeepOf(10000) * 60 / 10000;
+    expect(g).toBeGreaterThan(0.04); expect(g).toBeLessThan(0.08); // 4-8% a minute at 10,000: grow by eating, not by drifting
   });
 
   it('the field restocks and stays spread across the arena', () => {
@@ -182,5 +183,7 @@ describe('orbit world', () => {
       for (const it of list.slice(free)) expect(ACHIEVEMENTS.some(a => a.unlock.type === type && a.unlock.id === it.id), it.id).toBe(true);
     expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(15);
     expect(new Set(ACHIEVEMENTS.map(a => a.id)).size).toBe(ACHIEVEMENTS.length);
+    // and every achievement unlocks something of its own
+    expect(new Set(ACHIEVEMENTS.map(a => a.unlock.type + ':' + a.unlock.id)).size).toBe(ACHIEVEMENTS.length);
   });
 });
