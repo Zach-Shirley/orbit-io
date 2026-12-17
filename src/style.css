@@ -25,6 +25,7 @@ input#name:focus { border-color: var(--accent); }
 .btn:active { transform: scale(.97); }
 .btn.primary { background: linear-gradient(135deg, #4a7dff, #9a5bff); border: none; font-size: 19px; box-shadow: 0 8px 30px rgba(90,110,255,.45); }
 .btn.small { font-size: 14px; padding: 11px; }
+.btn.daily small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--dim); }
 .menu-row { display: flex; gap: 8px; }
 .menu-row .btn { flex: 1 1 0; min-width: 0; }
 .best { margin-top: 12px; text-align: center; color: var(--dim); font-size: 13px; min-height: 1em; }

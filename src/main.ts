@@ -16,6 +16,22 @@ const clampInt = (v: unknown, n: number, d = 0) => typeof v === 'number' && v >=
 
 let mode: Mode = MODES.find(m => m.id === store.get('mode', 'normal')) ?? MODES[1];
 let timed = store.get<boolean>('timed', false) === true;
+let holesOn = store.get<boolean>('holes', true) !== false;
+// the daily challenge: everyone gets the same arena and starting field for the day; timed, black holes on
+let daily = false;
+const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayKey = () => dayOf(new Date());
+const dailyMode = (k: string) => MODES[Math.floor(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5) % MODES.length];
+const dailySeed = (k: string) => { let h = 2166136261; for (const ch of 'orbit-io:' + k) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+interface DailyRec { day: string; best: number; plays: number; streak: number; last: string }
+function dailyRec(): DailyRec {
+  const r = store.get<Partial<DailyRec>>('daily', {}), k = dayKey(), ok = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+  const num = (v: unknown) => typeof v === 'number' && v >= 0 && isFinite(v) ? v : 0;
+  const rec: DailyRec = { day: ok(r.day) ? r.day : '', best: num(r.best), plays: num(r.plays), streak: num(r.streak), last: ok(r.last) ? r.last : '' };
+  if (rec.day !== k) { rec.day = k; rec.best = 0; rec.plays = 0; }
+  return rec;
+}
+const arena = (m: Mode) => holesOn ? m : { ...m, holes: 0 };
 const savedLook = store.get<Record<string, unknown>>('look', {});
 const look = { surface: clampInt(savedLook.surface, SURFACES.length), ring: clampInt(savedLook.ring, RINGS.length), trail: clampInt(savedLook.trail, TRAILS.length, 1) };
 const done = new Set(store.get<string[]>('ach', []).filter(id => ACHIEVEMENTS.some(a => a.id === id)));
@@ -39,7 +55,7 @@ if (!unlocked('trail', look.trail)) look.trail = 1;
 const R = new Renderer($<HTMLCanvasElement>('game'));
 R.resize();
 window.addEventListener('resize', () => R.resize());
-let world = new World(mode, (Math.random() * 1e9) | 0);
+let world = new World(arena(mode), (Math.random() * 1e9) | 0);
 let me: Planet | null = null;
 let state: 'menu' | 'play' | 'dead' | 'paused' = 'menu';
 let roundStart = 0, deadAt = 0, overShown = false;
@@ -130,14 +146,19 @@ nameEl.addEventListener('input', () => store.set('name', nameEl.value.trim().sli
 function paintModes() {
   $('modes').innerHTML = MODES.map(m => `<button type="button" data-m="${m.id}" class="${m === mode ? 'on' : ''}"><b>${m.label}</b><small>${m.bots} planets</small></button>`).join('');
   for (const b of Array.from($('rounds').children) as HTMLElement[]) b.classList.toggle('on', (b.dataset.t === '1') === timed);
+  for (const b of Array.from($('holes').children) as HTMLElement[]) b.classList.toggle('on', (b.dataset.h === '1') === holesOn);
+  const dr = dailyRec(), dm = dailyMode(dr.day);
+  $('daily-sub').textContent = `${dm.label} · 5 min · ${dr.best ? `today's best ${fmt(dr.best)}` : 'not played yet'}${dr.streak > 1 && (dr.last === dr.day || dr.last === dayOf(new Date(Date.now() - 864e5))) ? ` · 🔥 ${dr.streak}-day streak` : ''}`;
   const best = store.get<Record<string, number>>('best', {});
   const key = mode.id + (timed ? '-timed' : '');
   $('best').textContent = best[key] ? `Your best here: ${fmt(best[key])} mass` : '';
 }
-$('modes').onclick = e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; mode = MODES.find(m => m.id === b.dataset.m)!; store.set('mode', mode.id); sfx.click(); paintModes(); world = new World(mode, (Math.random() * 1e9) | 0); };
+$('modes').onclick = e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; mode = MODES.find(m => m.id === b.dataset.m)!; store.set('mode', mode.id); sfx.click(); paintModes(); world = new World(arena(mode), (Math.random() * 1e9) | 0); };
 $('rounds').onclick = e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; timed = b.dataset.t === '1'; store.set('timed', timed); sfx.click(); paintModes(); };
 paintModes();
-$('play').onclick = () => startRun();
+$('holes').onclick = e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; holesOn = b.dataset.h === '1'; store.set('holes', holesOn); sfx.click(); paintModes(); world = new World(arena(mode), (Math.random() * 1e9) | 0); };
+$('play').onclick = () => startRun(false);
+$('daily-btn').onclick = () => startRun(true);
 $('how-btn').onclick = () => { sfx.click(); show('how'); };
 $('how-done').onclick = () => { sfx.click(); store.set('seenHow', true); show(state === 'paused' ? 'paused' : 'menu'); };
 $('ach-btn').onclick = () => { sfx.click(); paintAchs(); show('achs'); };
@@ -192,10 +213,13 @@ $('lk-grid').onclick = e => {
 };
 
 // ---------- runs ----------
-function startRun() {
+/** start a round; by default a restart repeats the kind of round just played (the menu's Enter starts a normal one) */
+function startRun(isDaily = daily && state !== 'menu') {
   holeTip = false;
   initAudio();
-  world = new World(mode, (Math.random() * 1e9) | 0);
+  daily = isDaily;
+  if (daily) { const k = dayKey(); mode = dailyMode(k); timed = true; world = new World(mode, dailySeed(k)); }
+  else { mode = MODES.find(m => m.id === store.get('mode', 'normal')) ?? MODES[1]; timed = store.get<boolean>('timed', false) === true; world = new World(arena(mode), (Math.random() * 1e9) | 0); }
   const name = nameEl.value.trim().slice(0, 16) || 'You';
   me = world.spawnPlayer(name);
   me.look = { surface: look.surface, ring: look.ring, trail: look.trail, hue: look.surface % ROCK_COLORS.length };
@@ -211,6 +235,7 @@ function startRun() {
 }
 function goMenu() {
   state = 'menu'; me = null;
+  if (daily) { daily = false; mode = MODES.find(m => m.id === store.get('mode', 'normal')) ?? MODES[1]; timed = store.get<boolean>('timed', false) === true; world = new World(arena(mode), (Math.random() * 1e9) | 0); }
   paintModes();
   show('menu');
 }
@@ -242,13 +267,22 @@ function endRun(reason: 'eaten' | 'time') {
   if (reason === 'time') { facts.timedWin = rank === 1; facts.timedTop3 = rank <= 3; }
   life.rounds++; life.kills += me.kills; life.comets += me.comets; store.set('life', life);
   checkAch();
-  const best = store.get<Record<string, number>>('best', {}), key = mode.id + (timed ? '-timed' : '');
-  const isBest = me.bestMass > (best[key] ?? 0);
-  if (isBest) { best[key] = Math.round(me.bestMass); store.set('best', best); }
+  let isBest = false;
+  if (daily) {
+    const dr = dailyRec();
+    if (dr.last !== dr.day) { dr.streak = dr.last === dayOf(new Date(Date.now() - 864e5)) ? dr.streak + 1 : 1; dr.last = dr.day; }
+    dr.plays++; isBest = me.bestMass > dr.best;
+    if (isBest) dr.best = Math.round(me.bestMass);
+    store.set('daily', dr);
+  } else {
+    const best = store.get<Record<string, number>>('best', {}), key = mode.id + (timed ? '-timed' : '');
+    isBest = me.bestMass > (best[key] ?? 0);
+    if (isBest) { best[key] = Math.round(me.bestMass); store.set('best', best); }
+  }
   $('over-title').textContent = reason === 'time' ? (rank === 1 ? '👑 You won the round!' : `Time! You finished #${rank}`) : 'Swallowed!';
-  $('over-sub').textContent = reason === 'time' ? `${mode.label} · 5 minutes` : `by ${me.killedBy}`;
+  $('over-sub').textContent = (daily ? '📅 Daily · ' : '') + (reason === 'time' ? `${mode.label} · 5 minutes` : `by ${me.killedBy}`);
   $('over-stats').innerHTML = [
-    [fmt(me.bestMass), isBest ? 'best mass ✦ new record' : 'best mass'],
+    [fmt(me.bestMass), isBest ? (daily ? "best mass ✦ today's best" : 'best mass ✦ new record') : 'best mass'],
     [`#${Math.min(peakRank, 99)}`, 'peak rank'],
     [String(me.kills), 'planets swallowed'],
     [`${Math.floor(facts.secs / 60)}:${String(Math.floor(facts.secs % 60)).padStart(2, '0')}`, 'survived'],

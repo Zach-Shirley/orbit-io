@@ -18,6 +18,7 @@ export const MIN_BURN_MASS = 25;
 export const FLING_SPEED = 950;
 export const SHARD_LIFE = 1.4;
 export const SLING_RATIO = 1.45;        // speed above cruise that counts as a slingshot
+export const BOLD = 0.45, BOLD_CLOSING = 0.8;   // how far bots flee from a bigger player, vs from a bigger bot (1)
 export const COMET_EVERY = 50;          // seconds between comets (±20%)
 const CELL = 160;
 const GRID_N = Math.ceil((ARENA_R * 2) / CELL) + 2;
@@ -587,7 +588,10 @@ export class World {
       if (d > sense + ro * 4) continue;
       if (canEat(o.mass, p.mass)) {
         // flee: harder the closer and the deeper in its gravity well
-        const gap = d - ro - r, danger = Math.max(0, 1 - gap / (220 + ro * 3 + p.skill * 200));
+        // bots underrate a player: they keep grazing near one unless it is closing in, so hunts can land
+        let range = 220 + ro * 3 + p.skill * 200;
+        if (!o.bot) { const closing = ((p.vx - o.vx) * dx + (p.vy - o.vy) * dy) / (d || 1); range *= closing > 60 ? BOLD_CLOSING : BOLD; }
+        const gap = d - ro - r, danger = Math.max(0, 1 - gap / range);
         if (danger > 0) { fx -= dx / d * danger * 3; fy -= dy / d * danger * 3; }
         if (gap < threatD) { threatD = gap; threat = o; }
       } else if (canEat(p.mass, o.mass) && this.time >= o.grace && this.time - o.born > 10) {   // newborns get a moment to find their feet

@@ -18,7 +18,11 @@ You are a small planet in a glowing arena of 20 to 40 others. Pull in drifting a
 - Big planets slowly lose mass: gently up to 4,000, then more firmly, and giants' gravity wells widen more slowly than they grow, so one giant can't run away with an arena (Swarm's biggest planet at 5 minutes fell from a median 21k to 10k in simulation).
 - `P` pauses, `M` mutes. The game pauses itself when the tab is hidden.
 
-**Arenas:** Calm (20 planets, gentler bots), Normal (30), Swarm (40, sharp bots). **Rounds:** Endless (until you're swallowed) or Timed (5 minutes, ranked at the bell).
+**Arenas:** Calm (20 planets, gentler bots), Normal (30), Swarm (40, sharp bots). **Rounds:** Endless (until you're swallowed) or Timed (5 minutes, ranked at the bell). **Black holes:** On or Off.
+
+**📅 Daily challenge:** one timed round a day on the same arena and starting field for everyone (the arena rotates Calm → Normal → Swarm), black holes on. Your best today and your streak of days played show on the menu.
+
+Bots are a little bold around you: they keep grazing near a bigger player unless it is coming at them, so a well-aimed chase can land.
 
 **Looks:** 14 surfaces, 7 rings and 7 trails. Six surfaces, three rings and two trails are free; the rest unlock through 17 achievements (Achievements in the menu lists them).
 
