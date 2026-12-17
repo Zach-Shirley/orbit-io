@@ -200,5 +200,15 @@ describe('orbit world', () => {
     expect(me.killedBy).toBe('a black hole');
     expect(w.rocks.length - before).toBeGreaterThan(20);
   });
+
+  it('a planet frozen at the bell stays exactly as it was: it eats nothing and nothing eats it', () => {
+    const w = new World(MODES[1], 4), me = w.spawnPlayer('t');
+    w.setMass(me, 300); me.grace = 0; me.frozen = true;
+    const big = w.planets.find(q => q !== me)!; w.setMass(big, 5000); big.grace = 0; big.x = me.x; big.y = me.y;
+    for (let i = 0; i < 30; i++) w.spawnRock(me.x + 5, me.y, 2);
+    for (let i = 0; i < 120; i++) w.step(1 / 60);
+    expect(me.alive).toBe(true);
+    expect(me.mass).toBe(300);
+  });
 });
 

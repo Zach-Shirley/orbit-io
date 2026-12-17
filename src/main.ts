@@ -261,7 +261,9 @@ function checkAch() {
 
 function endRun(reason: 'eaten' | 'time') {
   if (!me) return;
+  paintHud();   // the HUD stops at the moment the round ends, matching the results
   state = 'dead'; deadAt = performance.now();
+  if (me.alive) { me.frozen = true; me.thrust = false; me.burn = false; }   // at the bell: out of play, so nothing changes behind the results
   const lb = world.leaderboard(), rank = lb.indexOf(me) + 1 || lb.length + 1;
   facts.secs = world.time - roundStart;
   if (reason === 'time') { facts.timedWin = rank === 1; facts.timedTop3 = rank <= 3; }
@@ -345,7 +347,7 @@ function onEvents() {
 // ---------- HUD ----------
 let hudT = 0, holeTip = false;
 function paintHud() {
-  if (!me) return;
+  if (!me || state === 'dead') return;
   const lb = world.leaderboard(), rank = me.alive ? lb.indexOf(me) + 1 : 0;
   if (me.alive) {
     peakRank = Math.min(peakRank, rank);

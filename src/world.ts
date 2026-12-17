@@ -58,6 +58,8 @@ export interface Planet {
   moons: Moon[]; moonSpin: number;
   kills: number; eaten: number; moonsCaught: number; slings: number; comets: number; shatters: number;
   grace: number; respawnAt: number; born: number; killedBy: string; bestMass: number;
+  /** out of play (the round ended for it): it coasts to a stop and nothing touches it */
+  frozen: boolean;
   look: { surface: number; ring: number; trail: number; hue: number };
   spin: number;
   slingCd: number; nearBig: number; flingCd: number;
@@ -182,7 +184,7 @@ export class World {
       aim: this.rand() * 6.283, thrust: true, burn: false,
       moons: [], moonSpin: this.rand() * 6,
       kills: 0, eaten: 0, moonsCaught: 0, slings: 0, comets: 0, shatters: 0,
-      grace: this.time + 2.5, respawnAt: 0, born: this.time, killedBy: '', bestMass: START_MASS,
+      grace: this.time + 2.5, respawnAt: 0, born: this.time, killedBy: '', bestMass: START_MASS, frozen: false,
       look: { surface: Math.floor(this.rand() * 6), ring: this.rand() < 0.35 ? 1 + Math.floor(this.rand() * 2) : 0, trail: 0, hue: Math.floor(this.rand() * 6) },
       spin: this.rand() * 6, slingCd: 0, nearBig: -9, flingCd: 0,
       think: 0, goal: 0, goalX: 0, goalY: 0, wantBurn: false,
@@ -275,6 +277,7 @@ export class World {
   }
 
   private move(p: Planet, dt: number) {
+    if (p.frozen) { const k = Math.exp(-2 * dt); p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.spin += dt * 0.3; p.moonSpin += dt * 1.7; return; }
     const m = p.mass;
     // gravity: bigger bodies pull smaller ones in
     let gx = 0, gy = 0, bigNear = false;
@@ -350,7 +353,7 @@ export class World {
 
   private pullRocks(dt: number) {
     for (const p of this.planets) {
-      if (!p.alive) continue;
+      if (!p.alive || p.frozen) continue;
       const r = radiusOf(p.mass), range = pullOf(p.mass);
       this.forRocksNear(p.x, p.y, range, rock => {
         const dx = p.x - rock.x, dy = p.y - rock.y, d2 = dx * dx + dy * dy;
@@ -411,9 +414,9 @@ export class World {
   private planetContacts() {
     const P = this.planets;
     for (let i = 0; i < P.length; i++) {
-      const a = P[i]; if (!a.alive) continue;
+      const a = P[i]; if (!a.alive || a.frozen) continue;
       for (let j = i + 1; j < P.length; j++) {
-        const b = P[j]; if (!b.alive || !a.alive) continue;
+        const b = P[j]; if (!b.alive || !a.alive || b.frozen) continue;
         const ra = radiusOf(a.mass), rb = radiusOf(b.mass);
         const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, lim = ra + rb;
         if (d2 > lim * lim) continue;
@@ -448,7 +451,7 @@ export class World {
   private holeGravity(dt: number) {
     for (const h of this.holes) {
       for (const p of this.planets) {
-        if (!p.alive || this.time < p.grace) continue;
+        if (!p.alive || p.frozen || this.time < p.grace) continue;
         const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1;
         if (d > HOLE_RANGE) continue;
         const a = this.holePull(d);
@@ -545,7 +548,7 @@ export class World {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       let gone = s.life <= 0 || Math.hypot(s.x, s.y) > ARENA_R;
       if (!gone) for (const t of this.planets) {
-        if (!t.alive || t === s.owner || this.time < t.grace) continue;
+        if (!t.alive || t.frozen || t === s.owner || this.time < t.grace) continue;
         const r = radiusOf(t.mass);
         // a target's moons block shards first
         let blocked = false;
@@ -583,7 +586,7 @@ export class World {
     let fx = 0, fy = 0, threat: Planet | null = null, threatD = 1e9, prey: Planet | null = null, preyScore = 0;
     const sense = 500 + p.skill * 500 + r * 2;
     for (const o of this.planets) {
-      if (o === p || !o.alive) continue;
+      if (o === p || !o.alive || o.frozen) continue;
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy), ro = radiusOf(o.mass);
       if (d > sense + ro * 4) continue;
       if (canEat(o.mass, p.mass)) {
