@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#04020b" />
+  <meta name="description" content="Orbit.io: be a small planet in a glowing arena. Absorb asteroids, slingshot around giants, catch moons and fling them." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Orbit.io</title>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" hidden>
+    <div class="stat">
+      <div class="big"><span id="mass">20</span><small>MASS</small></div>
+      <div class="row"><span id="rank">#1</span><span class="dot">•</span><span id="kills">0 swallowed</span></div>
+    </div>
+    <div class="top-mid">
+      <div id="clock" hidden>5:00</div>
+      <div class="ibtns">
+        <button class="ibtn" id="pause-btn" type="button" aria-label="Pause">❚❚</button>
+        <button class="ibtn" id="mute-btn" type="button" aria-label="Mute">♪</button>
+      </div>
+    </div>
+    <div class="board" id="board"></div>
+    <div id="toasts"></div>
+    <button class="act" id="burn-btn" type="button" aria-label="Burn (speed boost)"><b>🔥</b><span>BURN</span></button>
+    <button class="act" id="fling-btn" type="button" aria-label="Fling a moon"><b>☾</b><span id="fling-n">0</span></button>
+    <div id="stick" hidden><i></i></div>
+  </div>
+
+  <div class="overlay" id="menu">
+    <div class="panel">
+      <h1>Orbit<span>.io</span></h1>
+      <p class="tag">You are a tiny planet. Pull in asteroids, catch moons, slingshot past giants, and swallow anything smaller.</p>
+      <div class="look-row">
+        <canvas id="menu-planet" width="160" height="160"></canvas>
+        <div class="look-side">
+          <input id="name" maxlength="16" placeholder="Your planet's name" autocomplete="off" />
+          <button class="btn small" id="look-btn" type="button">✦ Planet look</button>
+        </div>
+      </div>
+      <button class="btn primary" id="play" type="button">Launch</button>
+      <div class="label">ARENA</div>
+      <div class="seg" id="modes"></div>
+      <div class="label">ROUND</div>
+      <div class="seg" id="rounds">
+        <button type="button" data-t="0"><b>Endless</b><small>play till swallowed</small></button>
+        <button type="button" data-t="1"><b>⏱ Timed</b><small>5 minutes</small></button>
+      </div>
+      <div class="menu-row">
+        <button class="btn small" id="how-btn" type="button">How to play</button>
+        <button class="btn small" id="ach-btn" type="button">Achievements</button>
+        <button class="btn small" id="snd-btn" type="button">Sound: On</button>
+      </div>
+      <div class="best" id="best"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="locker" hidden>
+    <div class="panel">
+      <h2>Planet look</h2>
+      <canvas id="locker-planet" width="200" height="200"></canvas>
+      <div class="lk-name" id="lk-name">Terra</div>
+      <div class="seg tabs" id="lk-tabs">
+        <button type="button" data-k="surface"><b>Surface</b></button>
+        <button type="button" data-k="ring"><b>Ring</b></button>
+        <button type="button" data-k="trail"><b>Trail</b></button>
+      </div>
+      <div class="grid" id="lk-grid"></div>
+      <div class="lk-hint" id="lk-hint"></div>
+      <button class="btn primary" id="lk-done" type="button">Done</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="how" hidden>
+    <div class="panel">
+      <h2>How to play</h2>
+      <ul class="how">
+        <li><b>Steer</b> with the mouse, or drag a thumb anywhere on a phone. Keys: <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd>.</li>
+        <li><b>Asteroids</b> fall toward you when they get close. Every one adds mass.</li>
+        <li><b>Swallow</b> any planet you're at least 15% heavier than: just run into it. Names show <span class="g">green</span> if you can eat them and <span class="r">red</span> if they can eat you.</li>
+        <li><b>Gravity is real.</b> Big planets pull smaller ones in (the red dashed ring is the danger zone). Big planets are heavy and slow to steer; small ones are nimble.</li>
+        <li><b>Slingshot:</b> dive past a giant and curve away. You keep the speed its pull gave you.</li>
+        <li><b>🔥 Burn</b> (hold the mouse, <kbd>Space</kbd> or the button) for speed. It sheds mass as rubble behind you.</li>
+        <li><b>☾ Moons:</b> grab the pale moonlets to catch moons. A moon saves you once if you get swallowed, and blocks a flung moon. Or <b>fling</b> one (right-click, <kbd>F</kbd> or the button): it knocks mass off whatever it hits, and shatters small planets outright.</li>
+        <li><b>☄ Comets</b> streak across now and then. Catch one for a big bite.</li>
+        <li><kbd>P</kbd> pauses, <kbd>M</kbd> mutes. Achievements unlock new surfaces, rings and trails.</li>
+      </ul>
+      <button class="btn primary" id="how-done" type="button">Got it</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="achs" hidden>
+    <div class="panel">
+      <h2>Achievements</h2>
+      <ul class="achlist" id="ach-list"></ul>
+      <button class="btn primary" id="ach-done" type="button">Back</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="paused" hidden>
+    <div class="panel slim">
+      <h2>Paused</h2>
+      <button class="btn primary" id="resume" type="button">Resume</button>
+      <button class="btn" id="quit" type="button">Back to menu</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="over" hidden>
+    <div class="panel slim">
+      <h2 id="over-title">Swallowed!</h2>
+      <p class="over-sub" id="over-sub"></p>
+      <div class="stats" id="over-stats"></div>
+      <div class="unlocks" id="over-unlocks"></div>
+      <button class="btn primary" id="again" type="button">Play again</button>
+      <button class="btn" id="to-menu" type="button">Menu</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

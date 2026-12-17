@@ -1,0 +1,37 @@
+# Orbit.io
+
+**Play:** https://zach-shirley.github.io/orbit-io/
+
+You are a small planet in a glowing arena of 20 to 40 others. Pull in drifting asteroids to gain mass, swallow any planet you outweigh, and stay out of the gravity wells of the ones that outweigh you. Bots only: no server, no accounts.
+
+## How it plays
+
+- **Steer** with the mouse, or drag a thumb anywhere on a phone (a floating stick appears under it). `A`/`D` or the arrow keys also turn.
+- **Asteroids** fall toward you once they're inside your pull range, which grows with you.
+- **Swallow** a planet by running into it when you're at least 15% heavier. You get 85% of its mass. Near-equals bounce off each other.
+- **Gravity is real.** Every planet pulls lighter ones toward it (a red dashed ring marks the danger zone of anything that can eat you). Big planets are heavy: slower, and slower to turn. Small ones are nimble.
+- **Slingshot:** dive past a giant and curve away; the speed its pull gave you bleeds off only slowly. A clean one calls out SLINGSHOT.
+- **🔥 Burn** (hold the mouse, `Space`, `W` or the button): faster, but it sheds mass as rubble behind you.
+- **☾ Moons:** pale moonlets become moons that orbit you (3 at first, up to 5 as you grow). A moon saves you once if you're swallowed: it's eaten instead and you're thrown clear. It also blocks a flung moon. Or **fling** one (right-click, `F`, `E`, `Shift` or the button): it knocks mass off whatever it hits as rubble, and shatters a small planet outright.
+- **☄ Comets** streak across every ~50 s. Catch one for a big bite.
+- Big planets slowly lose mass, gently, so a giant has to keep eating.
+- `P` pauses, `M` mutes. The game pauses itself when the tab is hidden.
+
+**Arenas:** Calm (20 planets, gentler bots), Normal (30), Swarm (40, sharp bots). **Rounds:** Endless (until you're swallowed) or Timed (5 minutes, ranked at the bell).
+
+**Looks:** 13 surfaces, 7 rings and 6 trails. Six surfaces, three rings and two trails are free; the rest unlock through 17 achievements (Achievements in the menu lists them).
+
+## Tech
+
+TypeScript + Vite, one 2D canvas, Web Audio (all sound and music synthesised; no audio files). Planet surfaces are generated textures that scroll inside a circle so planets turn. The simulation in `src/world.ts` has no DOM, so tests and balance simulations run in Node. Rocks sit in a flat spatial grid rebuilt each tick without allocation.
+
+Saves live in `localStorage` under keys prefixed `orbit-io.`. The service worker only caches and clears its own `orbit-io-*` caches, and all paths are relative, so the build works at `/` or under `/play/orbit-io/`.
+
+```
+npm install
+npm run dev
+npm test        # 15 tests: gravity, swallowing, moons, flings, slingshots, burn, upkeep, field spread, bots, unlocks
+BASE_PATH=/orbit-io/ npm run build
+```
+
+All rights reserved; source is public to read.
