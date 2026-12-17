@@ -4,7 +4,7 @@
 export const ARENA_R = 4200;
 export const START_MASS = 20;
 export const G = 20000;                 // planet-on-planet gravity strength
-export const EAT_RATIO = 1.15;          // you must be this many times heavier to swallow a planet
+export const EAT_RATIO = 1.2;           // you must be this many times heavier to swallow a planet
 export const MAX_GRAVITY = 700;         // px/s², so nothing is ever yanked in instantly
 export const BURN_MULT = 1.7;           // burn speed vs cruise
 export const MIN_BURN_MASS = 25;
@@ -23,7 +23,7 @@ export const turnOf = (m: number) => 6 * Math.pow(START_MASS / Math.max(m, START
 /** how fast speed builds toward cruise (px/s²) */
 export const accelOf = (m: number) => 650 * Math.pow(START_MASS / Math.max(m, START_MASS), 0.3);
 /** asteroids within this range fall toward you */
-export const pullOf = (m: number) => radiusOf(m) * 2.2 + 80;
+export const pullOf = (m: number) => radiusOf(m) * 2.4 + 100;
 /** most moons a planet can hold */
 export const maxMoonsOf = (m: number) => 3 + (m >= 400 ? 1 : 0) + (m >= 3000 ? 1 : 0);
 /** mass knocked off by a flung moon */
@@ -140,7 +140,7 @@ export class World {
       const r = this.rand();
       if (r < 0.012) { k = 1; mass = 3; }
       else if (r < 0.07) mass = 2.5 + this.rand() * 2.5;
-      else mass = 0.5 + this.rand();
+      else mass = 0.8 + this.rand() * 1.2;
     }
     const a = this.rand() * 6.283, s = 6 + this.rand() * 14;
     const rock: Rock = { x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, m: mass, kind: k, hue: Math.floor(this.rand() * 6), dead: false, born: this.time, src: 0, srcUntil: 0 };
@@ -238,7 +238,7 @@ export class World {
     // comets streak across now and then
     if (this.time >= this.nextComet) { this.spawnComet(); this.nextComet = this.time + COMET_EVERY * (0.8 + this.rand() * 0.4); }
     // keep the field stocked
-    let live = 0; for (const r of this.rocks) if (!r.dead && r.kind === 0 && r.m < 2.6) live++;
+    let live = 0; for (const r of this.rocks) if (!r.dead && r.kind === 0 && r.m < 2.1) live++;
     for (let k = 0; k < 6 && live < this.rockTarget; k++, live++) this.spawnRock();
     if (this.tick % 30 === 0) this.rocks = this.rocks.filter(r => !r.dead);
     // bots come back after a short pause
@@ -526,7 +526,7 @@ export class World {
         const gap = d - ro - r, danger = Math.max(0, 1 - gap / (220 + ro * 3 + p.skill * 200));
         if (danger > 0) { fx -= dx / d * danger * 3; fy -= dy / d * danger * 3; }
         if (gap < threatD) { threatD = gap; threat = o; }
-      } else if (p.mass >= o.mass * EAT_RATIO && this.time >= o.grace) {
+      } else if (p.mass >= o.mass * EAT_RATIO && this.time >= o.grace && this.time - o.born > 10) {   // newborns get a moment to find their feet
         const score = o.mass / (1 + d / 300) * (o.moons.length ? 0.5 : 1);
         if (score > preyScore && d < sense) { preyScore = score; prey = o; }
       }

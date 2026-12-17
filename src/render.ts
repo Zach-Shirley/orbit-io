@@ -92,6 +92,7 @@ function starTile(size: number, count: number, seed: number, maxR: number) {
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
 interface Float { x: number; y: number; text: string; color: string; life: number; size: number }
+interface Gulp { x: number; y: number; r: number; surface: number; spin: number; eater: Planet; life: number }
 interface Wave { x: number; y: number; r: number; max: number; life: number; color: string }
 
 export class Renderer {
@@ -115,6 +116,7 @@ export class Renderer {
   private parts: Particle[] = [];
   private floats: Float[] = [];
   private waves: Wave[] = [];
+  private gulps: Gulp[] = [];
   lowFx = false;
 
   constructor(c: HTMLCanvasElement) {
@@ -154,6 +156,8 @@ export class Renderer {
     if (this.parts.length > 900) this.parts.splice(0, this.parts.length - 900);
   }
   wave(x: number, y: number, max: number, color: string) { this.waves.push({ x, y, r: 0, max, life: 1, color }); }
+  /** a swallowed planet shrinks into the one that ate it */
+  gulp(victim: Planet, eater: Planet) { this.gulps.push({ x: victim.x, y: victim.y, r: radiusOf(victim.mass), surface: victim.look.surface, spin: victim.spin, eater, life: 1 }); }
   float(x: number, y: number, text: string, color: string, size = 26) { this.floats.push({ x, y, text, color, life: 1.6, size }); }
 
   // ---------- the frame ----------
@@ -229,6 +233,18 @@ export class Renderer {
     }
     ctx.globalCompositeOperation = 'source-over';
 
+    // swallowed planets sinking into their eaters
+    for (let i = this.gulps.length - 1; i >= 0; i--) {
+      const g = this.gulps[i];
+      g.life -= dt * 3; if (g.life <= 0) { this.gulps.splice(i, 1); continue; }
+      const k = 1 - g.life, ex = g.eater.x, ey = g.eater.y;
+      const x = g.x + (ex - g.x) * k * k, y = g.y + (ey - g.y) * k * k, r = g.r * g.life;
+      if (!vis(x, y, r)) continue;
+      const strip = this.strip(g.surface), sw = r * 4, off = ((g.spin * r * 0.6) % sw + sw) % sw;
+      ctx.save(); ctx.globalAlpha = g.life; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+      ctx.drawImage(strip, x - r - off, y - r, sw, r * 2); ctx.drawImage(strip, x - r - off + sw, y - r, sw, r * 2);
+      ctx.restore();
+    }
     // planets, smallest first
     const order = world.planets.filter(p => p.alive && vis(p.x, p.y, radiusOf(p.mass) * 2.4)).sort((a, b) => a.mass - b.mass);
     for (const p of order) this.drawPlanet(world, p, t, p === me, me);
@@ -265,6 +281,14 @@ export class Renderer {
 
     // names
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // the biggest planet wears a crown
+    let king: Planet | null = null;
+    for (const p of world.planets) if (p.alive && (!king || p.mass > king.mass)) king = p;
+    if (king && vis(king.x, king.y, radiusOf(king.mass) * 2)) {
+      const r = radiusOf(king.mass), fs = Math.max(22, r * 0.5);
+      ctx.font = `${fs.toFixed(0)}px system-ui, "Segoe UI Emoji", sans-serif`;
+      ctx.fillText('👑', king.x, king.y - r - fs * 0.75 + Math.sin(t * 2.5) * fs * 0.08);
+    }
     for (const p of order) {
       if (p === me) continue;
       const r = radiusOf(p.mass), fs = Math.max(12, r * 0.32) / Math.max(0.55, z) * Math.min(1, z * 1.4 + 0.3);

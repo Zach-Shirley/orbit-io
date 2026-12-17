@@ -8,7 +8,7 @@ You are a small planet in a glowing arena of 20 to 40 others. Pull in drifting a
 
 - **Steer** with the mouse, or drag a thumb anywhere on a phone (a floating stick appears under it). `A`/`D` or the arrow keys also turn.
 - **Asteroids** fall toward you once they're inside your pull range, which grows with you.
-- **Swallow** a planet by running into it when you're at least 15% heavier. You get 85% of its mass. Near-equals bounce off each other.
+- **Swallow** a planet by running into it when you're at least 20% heavier. You get 85% of its mass. Near-equals bounce off each other.
 - **Gravity is real.** Every planet pulls lighter ones toward it (a red dashed ring marks the danger zone of anything that can eat you). Big planets are heavy: slower, and slower to turn. Small ones are nimble.
 - **Slingshot:** dive past a giant and curve away; the speed its pull gave you bleeds off only slowly. A clean one calls out SLINGSHOT.
 - **🔥 Burn** (hold the mouse, `Space`, `W` or the button): faster, but it sheds mass as rubble behind you.

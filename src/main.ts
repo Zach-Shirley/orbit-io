@@ -268,7 +268,7 @@ function onEvents() {
         break;
       case 'eat': {
         const b = ev.b!;
-        if (near(b.x, b.y)) { R.burst(b.x, b.y, ROCK_COLORS[b.look.hue], 26, 260, 5); R.wave(b.x, b.y, radiusOf(a!.mass) * 2.5, '#ffffff'); }
+        if (near(b.x, b.y)) { R.gulp(b, a!); R.burst(b.x, b.y, ROCK_COLORS[b.look.hue], 26, 260, 5); R.wave(b.x, b.y, radiusOf(a!.mass) * 2.5, '#ffffff'); }
         if (mine) { facts.kills = a!.kills; sfx.eat(b.mass > 100); R.float(a!.x, a!.y - radiusOf(a!.mass) - 40, `+${fmt(b.mass * 0.85)}`, '#8fffaa', 30); R.shake = 8; }
         break;
       }
