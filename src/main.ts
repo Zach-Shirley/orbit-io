@@ -110,7 +110,7 @@ window.addEventListener('keydown', e => {
   keys.add(k);
   if (k === ' ' || k === 'w' || k === 'arrowup') { burnHeld = true; e.preventDefault(); }
   if (k === 'f' || k === 'e' || k === 'shift') doFling();
-  if (k === 'p' || (k === 'escape' && state === 'play')) togglePause();
+  if (k === 'p' || (k === 'escape' && (state === 'play' || state === 'paused' && !$('paused').hidden))) togglePause();
   else if (k === 'escape') { if (!$('how').hidden || !$('achs').hidden || !$('locker').hidden) show('menu'); }
   if (k === 'm') toggleMute();
   if (k === 'enter' && (state === 'menu' && !$('menu').hidden || state === 'dead' && overShown)) { e.preventDefault(); startRun(); }
@@ -263,6 +263,7 @@ function endRun(reason: 'eaten' | 'time') {
   if (!me) return;
   paintHud();   // the HUD stops at the moment the round ends, matching the results
   state = 'dead'; deadAt = performance.now();
+  stickId = null; stick.hidden = true;   // a thumb still down shouldn't leave the stick drawn behind the results
   if (me.alive) { me.frozen = true; me.thrust = false; me.burn = false; }   // at the bell: out of play, so nothing changes behind the results
   const lb = world.leaderboard(), rank = lb.indexOf(me) + 1 || lb.length + 1;
   facts.secs = world.time - roundStart;
@@ -361,7 +362,7 @@ function paintHud() {
   $('kills').textContent = `${me.kills} swallowed`;
   $('fling-n').textContent = String(me.moons.length);
   flingBtn.classList.toggle('empty', !me.moons.length);
-  const top = lb.slice(0, isTouch && R.w < 520 ? 5 : 8);
+  const top = lb.slice(0, isTouch && (R.w < 520 || R.h < 560) ? 5 : 8);
   let html = '<h4>LEADERBOARD</h4>';
   html += top.map((p, i) => `<div class="ln${p === me ? ' me' : ''}"><i style="background:${SURFACES[p.look.surface].glow}"></i><span>${i + 1}. ${esc(p.name)}</span><b>${fmt(p.mass)}</b></div>`).join('');
   if (me.alive && rank > top.length) html += `<div class="gap">⋯</div><div class="ln me"><i style="background:${SURFACES[me.look.surface].glow}"></i><span>${rank}. ${esc(me.name)}</span><b>${fmt(me.mass)}</b></div>`;
@@ -402,7 +403,7 @@ function frame(now: number) {
   if (state === 'menu') { R.cam.x = Math.cos(t * 0.03) * 900; R.cam.y = Math.sin(t * 0.04) * 700; R.cam.z += (0.38 - R.cam.z) * 0.02; }
   R.draw(world, state === 'menu' ? null : me, t, dt, state === 'play' && aimSet ? aim : null);
   if (state !== 'menu') {
-    const size = isTouch && R.w < 520 ? 96 : 140;
+    const size = isTouch && (R.w < 520 || R.h < 560) ? 96 : 140;
     R.minimap(world, me, R.w - size - 16, R.h - size - (isTouch ? 24 : 16), size);
   }
   hudT -= dt;

@@ -102,7 +102,14 @@ body.touch .act { display: flex; }
   #toasts { top: 168px; }
   .board { min-width: 0; font-size: 11.5px; padding: 7px 9px; }
   .board .ln span { max-width: 74px; }
+  .menu-row .btn { font-size: 13px; padding: 11px 4px; }
   .stat .big { font-size: 22px; }
   h1 { font-size: 40px; }
 }
-@media (max-height: 560px) { .act { width: 68px; height: 68px; } #fling-btn { bottom: 100px; } }
+@media (max-height: 560px) {
+  .act { width: 68px; height: 68px; } #fling-btn { bottom: 130px; }
+  /* a phone held sideways: a compact board that stays clear of the Fling button */
+  .board { min-width: 0; font-size: 11px; padding: 6px 9px; } .board .ln { line-height: 1.35; } .board .ln span { max-width: 80px; }
+}
+/* the pause card sits low, so you can still see your planet in the middle */
+#paused { align-items: flex-end; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
