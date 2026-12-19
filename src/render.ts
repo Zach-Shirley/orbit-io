@@ -343,6 +343,36 @@ export class Renderer {
     }
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (me && me.alive) this.cometPointers(world, t);
+  }
+
+  /** a comet off screen gets a cyan arrow on the edge pointing to it, so you can give chase */
+  private cometPointers(world: World, t: number) {
+    const ctx = this.ctx, W = this.w, H = this.h, z = this.cam.z;
+    // pin to the screen edge, then slide out of the HUD corners (scores, leaderboard, burn, fling and minimap)
+    const small = W < 520 || H < 560, mx = 44, top = H < 560 ? 72 : small ? 140 : 96;
+    const topR = H < 560 ? 145 : small ? 175 : 255, botR = H < 560 ? H - 150 : small ? 230 : 250, botL = 150, side = 190;   // a sideways phone leaves a slot between leaderboard and fling
+    for (const r of world.rocks) {
+      if (r.dead || r.kind !== 2) continue;
+      const px = W / 2 + (r.x - this.cam.x) * z, py = H / 2 + (r.y - this.cam.y) * z;
+      if (px > -20 && px < W + 20 && py > -20 && py < H + 20) continue;   // on screen: the comet shows itself
+      const dx = px - W / 2, dy = py - H / 2, a = Math.atan2(dy, dx);
+      const kx = dx ? (W / 2 - mx) / Math.abs(dx) : Infinity;
+      const ky = dy > 0 ? (H / 2 - mx) / dy : dy < 0 ? (H / 2 - top) / -dy : Infinity;
+      const k = Math.min(kx, ky, 1);
+      let ex = W / 2 + dx * k, ey = H / 2 + dy * k;
+      if (ex > W - side) ey = Math.min(Math.max(ey, topR), Math.max(topR, H - botR));
+      else if (ex < 130) ey = Math.min(ey, H - botL);
+      if (W >= 520 && Math.abs(ex - W / 2) < 80) ey = Math.max(ey, 104);   // pause and mute sit top centre on wide screens
+      const pulse = 0.75 + Math.sin(t * 6) * 0.25;
+      ctx.save(); ctx.translate(ex, ey); ctx.globalAlpha = pulse;
+      ctx.drawImage(this.cometSprite, -44, -44, 88, 88);
+      ctx.fillStyle = '#e8feff'; ctx.font = '700 18px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☄', 0, 1);
+      ctx.rotate(a); ctx.fillStyle = '#bff9ff'; ctx.strokeStyle = 'rgba(4,2,16,0.6)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(15, -10); ctx.lineTo(15, 10); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.restore();
+    }
   }
 
   private tile(img: HTMLCanvasElement, par: number) {
