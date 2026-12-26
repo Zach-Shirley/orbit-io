@@ -71,7 +71,13 @@ if (isTouch) document.body.classList.add('touch');
 let aim = 0, aimSet = false, burnHeld = false, keyTurn = 0;
 let mouse = { x: 0, y: 0, on: false };
 const canvas = $<HTMLCanvasElement>('game');
-canvas.addEventListener('mousemove', e => { mouse = { x: e.clientX, y: e.clientY, on: true }; });
+// the mouse steers until the screen is touched, and again once it really moves; browsers send stand-in mouse events just after a touch, so those don't count
+let touchAt = -1e9;
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) window.addEventListener(ev, () => { touchAt = performance.now(); mouse.on = false; }, { capture: true, passive: true });
+canvas.addEventListener('mousemove', e => {
+  if (stickId !== null || performance.now() - touchAt < 800 || (!mouse.on && e.clientX === mouse.x && e.clientY === mouse.y)) return;
+  mouse = { x: e.clientX, y: e.clientY, on: true };
+});
 canvas.addEventListener('mousedown', e => { if (state !== 'play') return; if (e.button === 2) doFling(); else burnHeld = true; });
 window.addEventListener('mouseup', e => { if (e.button !== 2) burnHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -236,6 +242,7 @@ function startRun(isDaily = daily && state !== 'menu') {
   if (!store.get('seenHow', false)) toast(isTouch ? 'Drag anywhere to steer · grab the glowing dots' : 'Move the mouse to steer · grab the glowing dots');
 }
 function goMenu() {
+  if (state === 'paused') saveRun();   // leaving mid-round still counts what you did; a finished round is already saved
   state = 'menu'; me = null;
   if (daily) { daily = false; mode = MODES.find(m => m.id === store.get('mode', 'normal')) ?? MODES[1]; timed = store.get<boolean>('timed', false) === true; world = new World(arena(mode), (Math.random() * 1e9) | 0); }
   paintModes();
@@ -279,15 +286,9 @@ function checkAch() {
   }
 }
 
-function endRun(reason: 'eaten' | 'time') {
-  if (!me) return;
-  paintHud();   // the HUD stops at the moment the round ends, matching the results
-  state = 'dead'; deadAt = performance.now();
-  stickId = null; stick.hidden = true;   // a thumb still down shouldn't leave the stick drawn behind the results
-  if (me.alive) { me.frozen = true; me.thrust = false; me.burn = false; }   // at the bell: out of play, so nothing changes behind the results
-  const lb = world.leaderboard(), rank = lb.indexOf(me) + 1 || lb.length + 1;
-  facts.secs = world.time - roundStart;
-  if (reason === 'time') { facts.timedWin = rank === 1; facts.timedTop3 = rank <= 3; }
+/** add this round to the lifetime totals and the best or daily record; true if it's a new best */
+function saveRun() {
+  if (!me) return false;
   life.rounds++; life.kills += me.kills; life.comets += me.comets; store.set('life', life);
   checkAch();
   let isBest = false;
@@ -302,6 +303,19 @@ function endRun(reason: 'eaten' | 'time') {
     isBest = me.bestMass > (best[key] ?? 0);
     if (isBest) { best[key] = Math.round(me.bestMass); store.set('best', best); }
   }
+  return isBest;
+}
+
+function endRun(reason: 'eaten' | 'time') {
+  if (!me) return;
+  paintHud();   // the HUD stops at the moment the round ends, matching the results
+  state = 'dead'; deadAt = performance.now();
+  stickId = null; stick.hidden = true;   // a thumb still down shouldn't leave the stick drawn behind the results
+  if (me.alive) { me.frozen = true; me.thrust = false; me.burn = false; }   // at the bell: out of play, so nothing changes behind the results
+  const lb = world.leaderboard(), rank = lb.indexOf(me) + 1 || lb.length + 1;
+  facts.secs = world.time - roundStart;
+  if (reason === 'time') { facts.timedWin = rank === 1; facts.timedTop3 = rank <= 3; }
+  const isBest = saveRun();
   $('over-title').textContent = reason === 'time' ? (rank === 1 ? '👑 You won the round!' : `Time! You finished #${rank}`) : 'Swallowed!';
   $('over-sub').textContent = (daily ? '📅 Daily · ' : '') + (reason === 'time' ? `${mode.label} · 5 minutes` : `by ${me.killedBy}`);
   $('over-stats').innerHTML = [
@@ -403,7 +417,7 @@ function frame(now: number) {
   const t = now / 1000;
   if (state === 'play' && me && me.alive) {
     // aim: mouse or stick sets it; keys turn it
-    if (!isTouch && mouse.on) { aim = Math.atan2(mouse.y - R.h / 2, mouse.x - R.w / 2); aimSet = true; }
+    if (mouse.on) { aim = Math.atan2(mouse.y - R.h / 2, mouse.x - R.w / 2); aimSet = true; }
     keyTurn = (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0);
     if (keyTurn) { aim += keyTurn * 3.2 * dt; aimSet = true; }
     me.aim = aim; me.thrust = true; me.burn = burnHeld;
