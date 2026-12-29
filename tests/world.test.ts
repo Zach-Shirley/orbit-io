@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { World, MODES, Planet, radiusOf, cruiseOf, turnOf, accelOf, upkeepOf, maxMoonsOf, flingPowerOf, shatterOf, ARENA_R, START_MASS, EAT_RATIO } from '../src/world';
+import { World, MODES, Planet, radiusOf, cruiseOf, turnOf, accelOf, upkeepOf, maxMoonsOf, flingPowerOf, shatterOf, ARENA_R, START_MASS, MOON_REGROW, EAT_RATIO } from '../src/world';
 import { SURFACES, RINGS, TRAILS, ACHIEVEMENTS, FREE_SURFACES, FREE_RINGS, FREE_TRAILS } from '../src/looks';
 
 const empty = (seed = 1) => { const w = new World({ ...MODES[1], bots: 0, rocks: 0 }, seed); w.rocks.length = 0; w.nextComet = 1e9; return w; };
@@ -71,6 +71,21 @@ describe('orbit world', () => {
     for (let i = 0; i < 20; i++) w.step(1 / 60);
     expect(a.alive && b.alive).toBe(true);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(radiusOf(100) + radiusOf(b.mass) - 2);
+  });
+
+  it('the aim line names the planet a flung moon really hits', () => {
+    let hits = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = new World(MODES[0], seed), a = w.spawnPlayer('a'), b = w.spawnPlayer('b');
+      for (const p of w.planets) if (p !== a && p !== b) { p.alive = false; p.respawnAt = 1e9; }
+      a.x = a.y = 0; a.vx = a.vy = 0; b.x = 500; b.y = seed * 4 - 24; b.vx = b.vy = 0; a.grace = b.grace = 0; w.setMass(b, seed % 2 ? 4 : 60);
+      a.moons.push({ ang: 0 }); a.aim = 0; a.thrust = b.thrust = false;
+      const f = w.flingAim(a); w.fling(a);
+      let got: string | null = null;
+      for (let i = 0; i < 60 && !got; i++) { w.rocks.length = 0; w.step(1 / 60); for (const e of w.events) if (e.a === a && (e.type === 'hit' || e.type === 'shatter')) got = e.type; }
+      if (f.target) { hits++; expect(f.target).toBe(b); expect(got).toBe(f.shatters ? 'shatter' : 'hit'); }
+    }
+    expect(hits).toBeGreaterThan(6);
   });
 
   it('moonlets become moons up to a limit, then count as mass', () => {
@@ -199,6 +214,16 @@ describe('orbit world', () => {
     expect(me.alive).toBe(false);
     expect(me.killedBy).toBe('a black hole');
     expect(w.rocks.length - before).toBeGreaterThan(20);
+  });
+
+  it('a new moon forms for the player when the last is gone, one at a time; bots only catch theirs', () => {
+    const w = new World(MODES[0], 5), me = w.spawnPlayer('t'), bot = w.planets.find(q => q !== me)!;
+    w.planets = [me, bot]; w.rocks = []; w.holes = [];
+    me.x = me.y = 0; bot.x = 2500; bot.y = 0; me.moonIn = MOON_REGROW; bot.moons = [];
+    const run = (s: number) => { for (let i = 0; i < s * 60; i++) { w.rocks = []; me.x = me.y = 0; bot.x = 2500; bot.y = 0; me.grace = bot.grace = w.time + 9; w.step(1 / 60); } };
+    run(MOON_REGROW - 1); expect(me.moons.length).toBe(0);
+    run(2); expect(me.moons.length).toBe(1);
+    run(MOON_REGROW * 2); expect(me.moons.length).toBe(1); expect(bot.moons.length).toBe(0);
   });
 
   it('a planet frozen at the bell stays exactly as it was: it eats nothing and nothing eats it', () => {

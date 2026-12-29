@@ -63,6 +63,8 @@ export interface Planet {
   look: { surface: number; ring: number; trail: number; hue: number };
   spin: number;
   slingCd: number; nearBig: number; flingCd: number;
+  /** seconds until a new moon forms when there is none; -1 for planets that don't grow them (bots catch theirs) */
+  moonIn: number;
   // bot brain
   think: number; goal: number; goalX: number; goalY: number; wantBurn: boolean;
 }
@@ -75,7 +77,9 @@ export const MODES: Mode[] = [
 ];
 export const ROUND_SECS = 300;
 
-export type EventType = 'hole' | 'rock' | 'moon' | 'eat' | 'die' | 'shield' | 'fling' | 'hit' | 'shatter' | 'sling' | 'comet' | 'cometEaten' | 'bounce';
+/** seconds for the player's next moon to form after the last one is gone */
+export const MOON_REGROW = 12;
+export type EventType = 'regrow' | 'hole' | 'rock' | 'moon' | 'eat' | 'die' | 'shield' | 'fling' | 'hit' | 'shatter' | 'sling' | 'comet' | 'cometEaten' | 'bounce';
 export interface WorldEvent { type: EventType; a: Planet | null; b?: Planet; v?: number; x?: number; y?: number }
 
 const NAMES = ['Kepler', 'Nova', 'Halo', 'Dusty', 'Pebble', 'Titan', 'Lumen', 'Zephyr', 'Orbix', 'Quasar', 'Bolide', 'Vesta', 'Cinder', 'Moonpie', 'Gravy', 'Stardust', 'Nimbus', 'Rocky', 'Ember', 'Frosty', 'Pulsar', 'Comet Kid', 'Big Bang', 'Wobble', 'Io-nic', 'Marble', 'Boulder', 'Space Bean', 'Ringo', 'Astra', 'Crater', 'Plinko', 'Glimmer', 'Meteor Mo', 'Ceres', 'Spinny', 'Dark Matter', 'Tumble', 'Sol Jr', 'Nebby', 'Gloop', 'Vortex', 'Polaris', 'Biscuit', 'Lunar Lou'];
@@ -186,7 +190,7 @@ export class World {
       kills: 0, eaten: 0, moonsCaught: 0, slings: 0, comets: 0, shatters: 0,
       grace: this.time + 2.5, respawnAt: 0, born: this.time, killedBy: '', bestMass: START_MASS, frozen: false,
       look: { surface: Math.floor(this.rand() * 6), ring: this.rand() < 0.35 ? 1 + Math.floor(this.rand() * 2) : 0, trail: 0, hue: Math.floor(this.rand() * 6) },
-      spin: this.rand() * 6, slingCd: 0, nearBig: -9, flingCd: 0,
+      spin: this.rand() * 6, slingCd: 0, nearBig: -9, flingCd: 0, moonIn: -1,
       think: 0, goal: 0, goalX: 0, goalY: 0, wantBurn: false,
     };
   }
@@ -343,10 +347,14 @@ export class World {
     // moons
     p.moonSpin += dt * 1.7;
     p.flingCd -= dt;
+    if (p.moonIn >= 0) {
+      if (p.moons.length) p.moonIn = MOON_REGROW;
+      else if ((p.moonIn -= dt) <= 0) { p.moons.push({ ang: 0 }); p.moonIn = MOON_REGROW; this.events.push({ type: 'regrow', a: p, x: p.x, y: p.y }); }
+    }
   }
 
   moonPos(p: Planet, i: number) {
-    const n = p.moons.length, r = radiusOf(p.mass) * 1.45 + 16;
+    const n = Math.max(1, p.moons.length), r = radiusOf(p.mass) * 1.45 + 16;
     const a = p.moonSpin + (i / n) * Math.PI * 2;
     return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
   }
@@ -541,6 +549,21 @@ export class World {
     this.shards.push({ x: q.x, y: q.y, vx: Math.cos(angle) * FLING_SPEED + p.vx * 0.5, vy: Math.sin(angle) * FLING_SPEED + p.vy * 0.5, owner: p, power: flingPowerOf(p.mass), shatter: shatterOf(p.mass), life: SHARD_LIFE, hue: p.look.hue });
     this.events.push({ type: 'fling', a: p, x: q.x, y: q.y });
     return true;
+  }
+
+  /** what a moon flung now along `angle` would run into, if everyone kept still: the planet, how far, and whether it would shatter */
+  flingAim(p: Planet, angle = p.aim): { dx: number; dy: number; dist: number; target: Planet | null; shatters: boolean } {
+    const vx = Math.cos(angle) * FLING_SPEED + p.vx * 0.5, vy = Math.sin(angle) * FLING_SPEED + p.vy * 0.5, sp = Math.hypot(vx, vy), dx = vx / sp, dy = vy / sp;
+    const r = radiusOf(p.mass) + 12, ox = p.x + Math.cos(angle) * r, oy = p.y + Math.sin(angle) * r;
+    let dist = sp * SHARD_LIFE, target: Planet | null = null;
+    for (const t of this.planets) {
+      if (t === p || !t.alive || t.frozen || this.time < t.grace) continue;
+      const rx = t.x - ox, ry = t.y - oy, along = rx * dx + ry * dy, rr = radiusOf(t.mass) + 7, off = Math.abs(rx * dy - ry * dx);
+      if (along < 0 || off > rr) continue;
+      const d = along - Math.sqrt(rr * rr - off * off);
+      if (d < dist) { dist = Math.max(0, d); target = t; }
+    }
+    return { dx, dy, dist, target, shatters: !!target && target.mass <= shatterOf(p.mass) };
   }
 
   private updateShards(dt: number) {

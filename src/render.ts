@@ -1,5 +1,5 @@
 // Drawing: a glowing space arena on one 2D canvas. Everything expensive is pre-rendered into sprites.
-import { World, Planet, ARENA_R, radiusOf, pullOf, canEat, Rock, HOLE_R, HOLE_RANGE } from './world';
+import { World, Planet, ARENA_R, radiusOf, pullOf, canEat, Rock, HOLE_R, HOLE_RANGE, MOON_REGROW } from './world';
 import { SURFACES, RINGS, TRAILS, Surface } from './looks';
 
 export const ROCK_COLORS = ['#ff8a5c', '#5cd8ff', '#b4ff6a', '#ff6ad5', '#ffd25c', '#fff1d6'];
@@ -271,6 +271,7 @@ export class Renderer {
     // planets, smallest first
     const order = world.planets.filter(p => p.alive && vis(p.x, p.y, radiusOf(p.mass) * 2.4)).sort((a, b) => a.mass - b.mass);
     for (const p of order) this.drawPlanet(world, p, t, p === me, me);
+    if (me && me.alive && me.moons.length && aim !== null) this.drawFlingAim(world, me, t);
 
     // flung moons
     ctx.globalCompositeOperation = 'lighter';
@@ -448,6 +449,23 @@ export class Renderer {
     }
   }
 
+  /** a dotted line where your next moon would fly: faint and short with nothing in the way, bright and ringed when it would hit (gold means it shatters) */
+  private drawFlingAim(world: World, me: Planet, t: number) {
+    const ctx = this.ctx, f = world.flingAim(me), z = this.cam.z, r0 = radiusOf(me.mass) + 16 / z, col = f.shatters ? '#ffd25c' : '#cfe3ff';
+    const seen = f.target && f.dist < 900, len = seen ? f.dist : 120 / z;
+    ctx.fillStyle = col;
+    for (let d = r0 + (t * 60) % (16 / z), n = 0; d < r0 + len && n < 80; d += 16 / z, n++) {
+      ctx.globalAlpha = (seen ? 0.75 : 0.3) * (seen ? 1 : 1 - (d - r0) / len);
+      ctx.beginPath(); ctx.arc(me.x + f.dx * d, me.y + f.dy * d, (seen ? 2.4 : 1.8) / z, 0, TAU); ctx.fill();
+    }
+    if (seen) {
+      const q = f.target!, R = radiusOf(q.mass) + 12 / z;
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = col; ctx.lineWidth = 3 / z;
+      for (let i = 0; i < 4; i++) { const a = t * 1.2 + i * TAU / 4; ctx.beginPath(); ctx.arc(q.x, q.y, R, a, a + 0.7); ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   private drawPlanet(world: World, p: Planet, t: number, isMe: boolean, me: Planet | null) {
     const ctx = this.ctx, r = radiusOf(p.mass), si = p.look.surface;
     const ghost = t < 0 || world.time < p.grace;
@@ -466,6 +484,11 @@ export class Renderer {
     ctx.restore();
     ctx.drawImage(this.shade(si), p.x - r, p.y - r, r * 2, r * 2);
     this.drawRing(p, r, true, t);
+    if (isMe && !p.moons.length && p.moonIn > 0) {   // the next moon forming
+      const k = 1 - p.moonIn / MOON_REGROW, q = world.moonPos(p, 0);
+      ctx.globalAlpha = 0.25 + 0.4 * k; ctx.fillStyle = '#cfe3ff';
+      ctx.beginPath(); ctx.arc(q.x, q.y, 2 + 7 * k, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    }
     // moons
     for (let i = 0; i < p.moons.length; i++) {
       const q = world.moonPos(p, i), s = 9 + Math.min(6, r * 0.04);

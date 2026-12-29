@@ -1,5 +1,5 @@
 import './style.css';
-import { World, MODES, Mode, Planet, radiusOf, ROUND_SECS, EAT_RATIO, START_MASS, HOLE_RANGE } from './world';
+import { World, MODES, Mode, Planet, radiusOf, ROUND_SECS, EAT_RATIO, START_MASS, MOON_REGROW, HOLE_RANGE } from './world';
 import { Renderer, ROCK_COLORS } from './render';
 import { SURFACES, RINGS, TRAILS, FREE_SURFACES, FREE_RINGS, FREE_TRAILS, ACHIEVEMENTS, RunFacts, Lifetime } from './looks';
 import { initAudio, sfx, setMusic, setSfx, suspend } from './audio';
@@ -131,7 +131,7 @@ function doFling() {
   if (state !== 'play' || !me || !me.alive) return;
   // the throw happens between world steps, so its sound is played here rather than from the step's events
   if (world.fling(me, me.aim)) sfx.fling();
-  else if (!me.moons.length) toast('☾ No moons yet: grab a pale moonlet');
+  else if (!me.moons.length) toast(`☾ New moon in ${Math.ceil(me.moonIn)} s, or grab a pale moonlet`);
 }
 
 // ---------- overlays ----------
@@ -223,13 +223,14 @@ $('lk-grid').onclick = e => {
 // ---------- runs ----------
 /** start a round; by default a restart repeats the kind of round just played (the menu's Enter starts a normal one) */
 function startRun(isDaily = daily && state !== 'menu') {
-  holeTip = false;
+  holeTip = false; flingTip = !!store.get('seenFling', false);
   initAudio();
   daily = isDaily;
   if (daily) { const k = dayKey(); mode = dailyMode(k); timed = true; world = new World(mode, dailySeed(k)); }
   else { mode = MODES.find(m => m.id === store.get('mode', 'normal')) ?? MODES[1]; timed = store.get<boolean>('timed', false) === true; world = new World(arena(mode), (Math.random() * 1e9) | 0); }
   const name = nameEl.value.trim().slice(0, 16) || 'You';
   me = world.spawnPlayer(name);
+  me.moons.push({ ang: 0 }); me.moonIn = MOON_REGROW;   // you start with a moon to throw, and a new one forms whenever you have none
   me.look = { surface: look.surface, ring: look.ring, trail: look.trail, hue: look.surface % ROCK_COLORS.length };
   R.cam.x = me.x; R.cam.y = me.y;
   aim = me.aim; aimSet = false; burnHeld = false;
@@ -335,6 +336,7 @@ function onEvents() {
     const near = (x: number, y: number) => !me || Math.hypot(x - R.cam.x, y - R.cam.y) < 1600 / R.cam.z;
     switch (ev.type) {
       case 'rock': if (mine) sfx.rock(ev.v!); break;
+      case 'regrow': if (mine) sfx.moon(); break;
       case 'moon':
         if (mine) { facts.moons++; sfx.moon(); R.float(a!.x, a!.y - radiusOf(a!.mass) - 30, '☾ MOON', '#cfe3ff', 22); if (facts.moons === 1) toast('☾ Moon caught! It saves you once, or fling it'); }
         break;
@@ -380,7 +382,7 @@ function onEvents() {
 }
 
 // ---------- HUD ----------
-let hudT = 0, holeTip = false;
+let hudT = 0, holeTip = false, flingTip = false;
 function paintHud() {
   if (!me || state === 'dead') return;
   const lb = world.leaderboard(), rank = me.alive ? lb.indexOf(me) + 1 : 0;
@@ -388,6 +390,10 @@ function paintHud() {
     peakRank = Math.min(peakRank, rank);
     if (rank === 1 && !facts.rank1) { facts.rank1 = true; toast('👑 You are the biggest planet!'); }
     facts.mass = Math.max(facts.mass, me.mass); facts.secs = world.time - roundStart;
+    if (!flingTip && me.moons.length && world.time - roundStart > 6) {   // told once, the first time a throw would land
+      const f = world.flingAim(me);
+      if (f.target && f.dist < 600) { flingTip = true; store.set('seenFling', true); toast(`☾ ${isTouch ? 'Tap ☾' : 'Right-click'} to fling your moon at ${f.target.name}, then eat the pieces`); }
+    }
     if (!holeTip && world.holes.some(h => Math.hypot(h.x - me!.x, h.y - me!.y) < HOLE_RANGE * 1.1)) { holeTip = true; toast('🕳 Black hole! Skim it to slingshot. Heavy planets can\'t escape inside the dashed ring'); }
     checkAch();
   }
@@ -396,6 +402,7 @@ function paintHud() {
   $('kills').textContent = `${me.kills} swallowed`;
   $('fling-n').textContent = String(me.moons.length);
   flingBtn.classList.toggle('empty', !me.moons.length);
+  if (!me.moons.length && me.moonIn > 0) $('fling-n').textContent = `${Math.ceil(me.moonIn)}s`;
   const top = lb.slice(0, isTouch && (R.w < 520 || R.h < 560) ? 5 : 8);
   let html = '<h4>LEADERBOARD</h4>';
   html += top.map((p, i) => `<div class="ln${p === me ? ' me' : ''}"><i style="background:${SURFACES[p.look.surface].glow}"></i><span>${i + 1}. ${esc(p.name)}</span><b>${fmt(p.mass)}</b></div>`).join('');
