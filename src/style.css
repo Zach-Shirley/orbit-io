@@ -26,7 +26,7 @@ input#name:focus { border-color: var(--accent); }
 .btn.primary { background: linear-gradient(135deg, #4a7dff, #9a5bff); border: none; font-size: 19px; box-shadow: 0 8px 30px rgba(90,110,255,.45); }
 .btn.small { font-size: 14px; padding: 11px; }
 /* a long card (how to play, achievements, planet look) keeps its close button in reach on a phone */
-#how-done, #ach-done, #lk-done { position: sticky; bottom: 0; z-index: 1; }
+#how-done, #ach-done, #lk-done { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 10px 0 16px #0d0f26; } /* the solid edge keeps the list from showing round the button */
 .btn.daily small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--dim); }
 .menu-row { display: flex; gap: 8px; }
 .menu-row .btn { flex: 1 1 0; min-width: 0; }
@@ -115,3 +115,9 @@ body.touch .act { display: flex; }
 }
 /* the pause card sits low, so you can still see your planet in the middle */
 #paused { align-items: flex-end; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+/* Sideways phones: the planet sits beside its choices, so they are on screen from the start. */
+@media (max-height: 480px) and (min-width: 600px) {
+  #locker .panel { width: min(720px, 100%); display: grid; grid-template-columns: 190px 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 18px; padding: 14px 20px; }
+  #locker h2 { grid-column: 1; margin: 0; } #locker-planet { grid-column: 1; grid-row: 2 / 4; width: 130px; height: 130px; margin: 0 auto; } #lk-name { grid-column: 1; grid-row: 4; font-size: 13px; margin: 0; }
+  #lk-tabs { grid-column: 2; grid-row: 1; } #lk-grid { grid-column: 2; grid-row: 2 / 4; } #lk-hint { grid-column: 2; grid-row: 4; margin-top: 4px; } #lk-done { grid-column: 1 / -1; margin-top: 8px; padding: 10px; }
+}
